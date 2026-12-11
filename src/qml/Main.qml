@@ -104,12 +104,19 @@ Kirigami.ApplicationWindow {
                     level: 2
                 }
                 contentItem: ListView {
+                    id: profileList
+                    // Keeps scrolled rows inside the card
+                    clip: true
                     model: frontendManager.hrirWavFileNames
                     delegate: Controls.RadioDelegate {
+                        id: profileDelegate
                         required property string modelData
                         required property int index
 
-                        width: parent ? parent.width : 0
+                        width: profileList.width
+                        // The style extends the highlight left by (leftPadding - leftInset), so this aligns it with the list's edge.
+                        // Set once, because a binding causes a loop through the indicator's size.
+                        Component.onCompleted: leftInset = leftPadding / 2
                         text: modelData
                         checked: index == frontendManager.hrirWavFileNameIndex
                         onClicked: frontendManager.hrirWavFileNameIndex = index
