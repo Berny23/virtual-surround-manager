@@ -1,4 +1,8 @@
 #include "pipewire_manager.h"
+#include <array>
+#include <cstring>
+#include <fstream>
+#include <span>
 
 string PipeWireManager::parse_default_sink_name(const char *value) {
     if (!value)
@@ -224,6 +228,100 @@ void PipeWireManager::destroy_binding(NodeBinding *binding) {
     delete binding;
 }
 
+namespace {
+
+// HRIR channels (left ear, right ear) used for one virtual speaker
+struct Speaker {
+    std::string_view name;
+    int left;
+    int right;
+};
+
+// HeSuVi 14-channel layout: separate responses for every speaker
+constexpr std::array<Speaker, 8> hesuvi_14_channels = {{
+    {"FL", 0, 1},
+    {"FR", 8, 7},
+    {"FC", 6, 13},
+    {"LFE", 6, 13},
+    {"RL", 4, 5},
+    {"RR", 12, 11},
+    {"SL", 2, 3},
+    {"SR", 10, 9},
+}};
+
+// HeSuVi 7-channel layout: left side only, mirrored for the right side
+constexpr std::array<Speaker, 8> hesuvi_7_channels = {{
+    {"FL", 0, 1},
+    {"FR", 1, 0},
+    {"FC", 6, 6},
+    {"LFE", 6, 6},
+    {"RL", 4, 5},
+    {"RR", 5, 4},
+    {"SL", 2, 3},
+    {"SR", 3, 2},
+}};
+
+// Input channel order of the virtual sink
+constexpr std::array<std::string_view, 8> positions_7_1 = {"FL", "FR", "FC", "LFE", "RL", "RR", "SL", "SR"};
+constexpr std::array<std::string_view, 6> positions_5_1 = {"FL", "FR", "FC", "LFE", "SL", "SR"};
+
+//
+// Returns the channel count from a WAV file's header, or 0 if it cannot be read.
+//
+uint16_t read_wav_channels(const string &path) {
+    std::ifstream file(path, std::ios::binary);
+    unsigned char header[12];
+    if (!file.read(reinterpret_cast<char *>(header), 12) || memcmp(header, "RIFF", 4) != 0 || memcmp(header + 8, "WAVE", 4) != 0)
+        return 0;
+
+    // Skip chunks until the format chunk is found
+    unsigned char chunk[8];
+    while (file.read(reinterpret_cast<char *>(chunk), 8)) {
+        const uint32_t size = chunk[4] | (chunk[5] << 8) | (chunk[6] << 16) | (static_cast<uint32_t>(chunk[7]) << 24);
+        if (memcmp(chunk, "fmt ", 4) == 0) {
+            unsigned char format[4];
+            if (size < 16 || !file.read(reinterpret_cast<char *>(format), 4))
+                return 0;
+            return format[2] | (format[3] << 8);
+        }
+        // Chunks are padded to an even size
+        file.seekg(size + (size & 1), std::ios::cur);
+    }
+    return 0;
+}
+
+//
+// Builds the filter graph: each input is convolved once per ear, then mixed to stereo.
+//
+string build_filter_graph(const string &hrir_wav_path, std::span<const std::string_view> positions, const std::array<Speaker, 8> &layout) {
+    string nodes, links, inputs;
+    int mixer_input = 1;
+
+    for (const std::string_view position : positions) {
+        const Speaker &speaker = *std::ranges::find(layout, position, &Speaker::name);
+        const string name(position);
+        const string mixer_port = std::to_string(mixer_input++);
+
+        nodes += "{ type = builtin label = copy name = copy" + name + " }\n";
+        nodes += "{ type = builtin label = convolver name = conv" + name + "_L config = { filename = \"" + hrir_wav_path + "\" channel = " + std::to_string(speaker.left) + " } }\n";
+        nodes += "{ type = builtin label = convolver name = conv" + name + "_R config = { filename = \"" + hrir_wav_path + "\" channel = " + std::to_string(speaker.right) + " } }\n";
+
+        links += "{ output = \"copy" + name + ":Out\" input = \"conv" + name + "_L:In\" }\n";
+        links += "{ output = \"copy" + name + ":Out\" input = \"conv" + name + "_R:In\" }\n";
+        links += "{ output = \"conv" + name + "_L:Out\" input = \"mixL:In " + mixer_port + "\" }\n";
+        links += "{ output = \"conv" + name + "_R:Out\" input = \"mixR:In " + mixer_port + "\" }\n";
+
+        inputs += " \"copy" + name + ":In\"";
+    }
+
+    nodes += "{ type = builtin label = mixer name = mixL }\n";
+    nodes += "{ type = builtin label = mixer name = mixR }\n";
+
+    return "{\nnodes = [\n" + nodes + "]\nlinks = [\n" + links + "]\ninputs = [" + inputs + " ]\noutputs = [ \"mixL:Out\" \"mixR:Out\" ]\n}";
+}
+
+} // namespace
+
 bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path, const string &channels) {
     if (module) {
         qInfo("create_virtual_surround_module: Virtual surround module already exists");
@@ -234,256 +332,49 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
         return false;
     }
 
-    qInfo("create_virtual_surround_module: Creating module with %s channels and WAV path '%s'", channels.c_str(), hrir_wav_path.c_str());
-
-    string args = "";
-
-    // Set 7.1 filter graph for virtual surround module, automatically creating playback and capture nodes
-    if (channels == "7.1") {
-        const string filter_graph_7_1 = R"(
-{
-    nodes = [
-        # duplicate inputs
-        { type = builtin label = copy name = copyFL  }
-        { type = builtin label = copy name = copyFR  }
-        { type = builtin label = copy name = copyFC  }
-        { type = builtin label = copy name = copyRL  }
-        { type = builtin label = copy name = copyRR  }
-        { type = builtin label = copy name = copySL  }
-        { type = builtin label = copy name = copySR  }
-        { type = builtin label = copy name = copyLFE }
-
-        # apply hrir - HeSuVi 14-channel WAV (not the *-.wav variants) (note: 44 in HeSuVi are the same, but resampled to 44100)
-        { type = builtin label = convolver name = convFL_L config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  0 } }
-        { type = builtin label = convolver name = convFL_R config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  1 } }
-        { type = builtin label = convolver name = convSL_L config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  2 } }
-        { type = builtin label = convolver name = convSL_R config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  3 } }
-        { type = builtin label = convolver name = convRL_L config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  4 } }
-        { type = builtin label = convolver name = convRL_R config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  5 } }
-        { type = builtin label = convolver name = convFC_L config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  6 } }
-        { type = builtin label = convolver name = convFR_R config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  7 } }
-        { type = builtin label = convolver name = convFR_L config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  8 } }
-        { type = builtin label = convolver name = convSR_R config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  9 } }
-        { type = builtin label = convolver name = convSR_L config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel = 10 } }
-        { type = builtin label = convolver name = convRR_R config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel = 11 } }
-        { type = builtin label = convolver name = convRR_L config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel = 12 } }
-        { type = builtin label = convolver name = convFC_R config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel = 13 } }
-
-        # treat LFE as FC
-        { type = builtin label = convolver name = convLFE_L config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  6 } }
-        { type = builtin label = convolver name = convLFE_R config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel = 13 } }
-
-        # stereo output
-        { type = builtin label = mixer name = mixL }
-        { type = builtin label = mixer name = mixR }
-    ]
-    links = [
-        # input
-        { output = "copyFL:Out"  input="convFL_L:In"  }
-        { output = "copyFL:Out"  input="convFL_R:In"  }
-        { output = "copySL:Out"  input="convSL_L:In"  }
-        { output = "copySL:Out"  input="convSL_R:In"  }
-        { output = "copyRL:Out"  input="convRL_L:In"  }
-        { output = "copyRL:Out"  input="convRL_R:In"  }
-        { output = "copyFC:Out"  input="convFC_L:In"  }
-        { output = "copyFR:Out"  input="convFR_R:In"  }
-        { output = "copyFR:Out"  input="convFR_L:In"  }
-        { output = "copySR:Out"  input="convSR_R:In"  }
-        { output = "copySR:Out"  input="convSR_L:In"  }
-        { output = "copyRR:Out"  input="convRR_R:In"  }
-        { output = "copyRR:Out"  input="convRR_L:In"  }
-        { output = "copyFC:Out"  input="convFC_R:In"  }
-        { output = "copyLFE:Out" input="convLFE_L:In" }
-        { output = "copyLFE:Out" input="convLFE_R:In" }
-
-        # output
-        { output = "convFL_L:Out"  input="mixL:In 1" }
-        { output = "convFL_R:Out"  input="mixR:In 1" }
-        { output = "convSL_L:Out"  input="mixL:In 2" }
-        { output = "convSL_R:Out"  input="mixR:In 2" }
-        { output = "convRL_L:Out"  input="mixL:In 3" }
-        { output = "convRL_R:Out"  input="mixR:In 3" }
-        { output = "convFC_L:Out"  input="mixL:In 4" }
-        { output = "convFC_R:Out"  input="mixR:In 4" }
-        { output = "convFR_R:Out"  input="mixR:In 5" }
-        { output = "convFR_L:Out"  input="mixL:In 5" }
-        { output = "convSR_R:Out"  input="mixR:In 6" }
-        { output = "convSR_L:Out"  input="mixL:In 6" }
-        { output = "convRR_R:Out"  input="mixR:In 7" }
-        { output = "convRR_L:Out"  input="mixL:In 7" }
-        { output = "convLFE_R:Out" input="mixR:In 8" }
-        { output = "convLFE_L:Out" input="mixL:In 8" }
-    ]
-    inputs  = [ "copyFL:In" "copyFR:In" "copyFC:In" "copyLFE:In" "copyRL:In" "copyRR:In", "copySL:In", "copySR:In" ]
-    outputs = [ "mixL:Out" "mixR:Out" ]
-}
-        )";
-
-        // Set capture properties for virtual surround module
-        const string capture_props_7_1 = R"(
-{
-    node.name = )" + (string)capture_node_name +
-                                         R"(
-    media.class = "Audio/Sink"
-    audio.channels = 8
-    audio.position = [ FL FR FC LFE RL RR SL SR ]
-}
-        )";
-
-        // Set playback properties for virtual surround module
-        const string playback_props_7_1 = R"(
-{
-    node.name = )" + string(playback_node_name) +
-                                          R"(
-    node.passive = true
-    audio.channels = 2
-    audio.position = [ FL FR ]
-}
-        )";
-
-        // Combine the properites to a single JSON string
-        args = R"(
-{
-    node.description = "Virtual Surround Manager",
-    media.name = "Virtual Surround Manager",
-    filter.graph = )" +
-               filter_graph_7_1 +
-               R"(,
-    capture.props = )" +
-               capture_props_7_1 + R"(,
-    playback.props = )" +
-               playback_props_7_1 + R"(
-}
-        )";
+    // Pick the channel mapping matching the HRIR file
+    const uint16_t wav_channels = read_wav_channels(hrir_wav_path);
+    const std::array<Speaker, 8> *layout = nullptr;
+    if (wav_channels == 14)
+        layout = &hesuvi_14_channels;
+    else if (wav_channels == 7)
+        layout = &hesuvi_7_channels;
+    else {
+        qWarning("create_virtual_surround_module: Unsupported HRIR file with %u channels", wav_channels);
+        Q_EMIT error_occured(QStringLiteral("Unsupported HRIR file. Only HeSuVi WAV files with 14 or 7 channels are supported."));
+        return false;
     }
-    // Set 5.1 filter graph for virtual surround module, automatically creating playback and capture nodes
-    else if (channels == "5.1") {
-        const string filter_graph_5_1 = R"(
-{
-    nodes = [
-        # duplicate inputs
-        { type = builtin label = copy name = copyFL  }
-        { type = builtin label = copy name = copyFR  }
-        { type = builtin label = copy name = copySL  }
-        { type = builtin label = copy name = copySR  }
 
-        # apply hrir - HeSuVi 14-channel WAV (not the *-.wav variants) (note: 44 in HeSuVi are the same, but resampled to 44100)
-        { type = builtin label = convolver name = convFL_L config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  0 } }
-        { type = builtin label = convolver name = convFR_R config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  0 } }
-        { type = builtin label = convolver name = convFL_R config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  1 } }
-        { type = builtin label = convolver name = convFR_L config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  1 } }
-        { type = builtin label = convolver name = convFC config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  2 } }
-        { type = builtin label = convolver name = convLFE config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  3 } }
-        { type = builtin label = convolver name = convSL_L config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  4 } }
-        { type = builtin label = convolver name = convSR_R config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  4 } }
-        { type = builtin label = convolver name = convSL_R config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  5 } }
-        { type = builtin label = convolver name = convSR_L config = { filename = ")" +
-                                        hrir_wav_path + R"(" channel =  5 } }
-
-        # stereo output
-        { type = builtin label = mixer name = mixL }
-        { type = builtin label = mixer name = mixR }
-    ]
-    links = [
-        # input
-        { output = "copyFL:Out"  input="convFL_L:In"  }
-        { output = "copyFL:Out"  input="convFL_R:In"  }
-        { output = "copyFR:Out"  input="convFR_R:In"  }
-        { output = "copyFR:Out"  input="convFR_L:In"  }
-        { output = "copySL:Out"  input="convSL_L:In"  }
-        { output = "copySL:Out"  input="convSL_R:In"  }
-        { output = "copySR:Out"  input="convSR_R:In"  }
-        { output = "copySR:Out"  input="convSR_L:In"  }
-
-        # output
-        { output = "convFL_L:Out"  input="mixL:In 1" }
-        { output = "convFL_R:Out"  input="mixR:In 1" }
-        { output = "convFR_L:Out"  input="mixL:In 2" }
-        { output = "convFR_R:Out"  input="mixR:In 2" }
-        { output = "convFC:Out"    input="mixL:In 3" }
-        { output = "convFC:Out"    input="mixR:In 3" }
-        { output = "convLFE:Out"   input="mixL:In 4" }
-        { output = "convLFE:Out"   input="mixR:In 4" }
-        { output = "convSL_L:Out"  input="mixL:In 5" }
-        { output = "convSL_R:Out"  input="mixR:In 5" }
-        { output = "convSR_L:Out"  input="mixL:In 6" }
-        { output = "convSR_R:Out"  input="mixR:In 6" }
-    ]
-    inputs  = [ "copyFL:In" "copyFR:In" "convFC:In" "convLFE:In" "copySL:In" "copySR:In" ]
-    outputs = [ "mixL:Out" "mixR:Out" ]
-}
-        )";
-
-        // Set capture properties for virtual surround module
-        const string capture_props_5_1 = R"(
-{
-    node.name = )" + (string)capture_node_name +
-                                         R"(
-    media.class = "Audio/Sink"
-    audio.channels = 6
-    audio.position = [ FL FR FC LFE SL SR ]
-}
-        )";
-
-        // Set playback properties for virtual surround module
-        const string playback_props_5_1 = R"(
-{
-    node.name = )" + string(playback_node_name) +
-                                          R"(
-    node.passive = true
-    audio.channels = 2
-    audio.position = [ FL FR ]
-}
-        )";
-
-        // Combine the properites to a single JSON string
-        args = R"(
-{
-    node.description = "Virtual Surround Manager",
-    media.name = "Virtual Surround Manager",
-    filter.graph = )" +
-               filter_graph_5_1 +
-               R"(,
-    capture.props = )" +
-               capture_props_5_1 + R"(,
-    playback.props = )" +
-               playback_props_5_1 + R"(
-}
-        )";
-    } else {
+    std::span<const std::string_view> positions;
+    if (channels == "7.1")
+        positions = positions_7_1;
+    else if (channels == "5.1")
+        positions = positions_5_1;
+    else {
         qWarning("create_virtual_surround_module: Invalid channels");
         Q_EMIT error_occured(QStringLiteral("Error creating virtual surround device. Invalid channels."));
         return false;
     }
 
+    qInfo("create_virtual_surround_module: Creating module with %s channels and %u-channel WAV file '%s'", channels.c_str(), wav_channels, hrir_wav_path.c_str());
+
+    string sink_positions;
+    for (const std::string_view position : positions)
+        sink_positions += string(position) + " ";
+
+    string args = "{\n";
+    args += "node.description = \"Virtual Surround Manager\"\n";
+    args += "media.name = \"Virtual Surround Manager\"\n";
+    args += "filter.graph = " + build_filter_graph(hrir_wav_path, positions, *layout) + "\n";
+    // Capture node is the virtual sink that applications play to
+    args += "capture.props = { node.name = " + string(capture_node_name) + " media.class = \"Audio/Sink\" audio.channels = " + std::to_string(positions.size()) + " audio.position = [ " + sink_positions + "] }\n";
+    // Playback node sends the stereo result to the default device
+    args += "playback.props = { node.name = " + string(playback_node_name) + " node.passive = true audio.channels = 2 audio.position = [ FL FR ] }\n";
+    args += "}";
+
     pw_thread_loop_lock(thread_loop);
 
-    // Acutally load the module
+    // Actually load the module
     module = pw_context_load_module(
         context,
         "libpipewire-module-filter-chain",
