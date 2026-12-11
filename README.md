@@ -14,20 +14,20 @@
 
 ## Features
 
-- Enable or disable seemlessly, without changing your default device
-- Drop in your own **HRIR WAV files** as virtualization presets, same as **HeSuVi** on Windows
-- Can be run in the background with a **system tray icon** (check the app's settings)
+- Enable or disable seamlessly, without changing your default device
+- Use your own **HRIR files** as virtualization presets, same as **HeSuVi** on Windows
+- Run it in the background with a **system tray icon** (see app settings)
 - Compatible with **EasyEffects** (and most similar apps)
-- Written entirely using the **PipeWire C API**, so no config files or annoying service restarts are required
-- Modern user interface, built with **KDE's Kirigami 6 framework**
-- Available languages are English, German, Russian, Italian and French
-- This project is **not using** vibe coding, AI agents or similar tools for generating unmaintainable slop
+- Uses only the **PipeWire C API**, no config files or service restarts needed
+- Modern **Kirigami** user interface
 
 ## Screenshot
 
 <img width="552" height="580" alt="Screenshot of this app" src="dist/flatpak/screenshots/main-window-dark.webp" />
 
 ## Installation
+
+This app requires the PipeWire audio system, which recent Linux distributions use by default.
 
 ### Flatpak (Recommended)
 
@@ -38,7 +38,7 @@ Compatible with any distribution.
 ### AppImage
 
 Compatible with any distribution.
-Just [Download](https://github.com/Berny23/virtual-surround-manager/releases/latest) and run. Use the "x86_64" file if you're unsure.
+Just [download](https://github.com/Berny23/virtual-surround-manager/releases/latest) and run. Use the "x86_64" file if you're unsure.
 
 ### AUR
 
@@ -55,78 +55,35 @@ These packages are maintained and provided by community members.
 
 ## Usage
 
-Just open the settings of your favorite game or media player and select real 7.1 or 5.1 audio output. Do not use any additional in-game virtualization setting (like a “headphone” or "3D audio" profile).
-
-Please note: This app requires the PipeWire audio system. Recent Linux distributions use this by default, so don't worry about it.
+Just open the settings of your favorite game or media player and select real 7.1 or 5.1 audio output. Do not use any additional in-game virtualization setting (like a "headphone" or "3D audio" profile).
 
 ### Usage with EasyEffects and similar apps
 
-**TL;DR:**
-<br>
 In EasyEffects:
 - Tick "Enable" for Virtual Surround Manager
 - Tick "Exclude" for the actual game/app
 
-Detailed explanation:
+Both apps re-route audio, so the 7.1/5.1 game must be excluded in EasyEffects. This way, Virtual Surround processes it first and EasyEffects applies your effects to the stereo result:
 
-Both EasyEffects and Virtual Surround do essentially the same thing, they re-route audio. Meaning, **you must exclude the actual 7.1/5.1 game from routing in EasyEffects**, so my app can process it first!
+Game (7.1/5.1 channels) → Virtual Surround Sink (7.1/5.1 channels) → Virtual Surround Source (2 channels) → Easy Effects Sink (2 channels) → All your EasyEffects plugins → Headphones (2 channels)
 
-**How routing works with EasyEffects for example:**
-Game "Overwatch" (7.1/5.1 channels) → Virtual Surround Sink (7.1/5.1 channels) → Virtual Surround Source (2 channels) → Easy Effects Sink (2 channels) → All your EasyEffects plugins → Headphones (2 channels)
-
-Note: The spatial virtualization and conversion to stereo happens between "Virtual Surround Sink" and "Virtual Surround Source".
-
-**Apply all your effects on Virtual Surround in EasyEffects, not the game itself!**
-If you want to exclude one app from Virtual Surround (like a music player or Discord), just tick "Enabled" for the specific app to route it directly through EasyEffects and not Virtual Surround.
+To bypass Virtual Surround for a specific app (like a music player or Discord), tick "Enable" for that app in EasyEffects instead.
 
 ### Check internal connections
 
-To check if everything is working correctly, this is how audio routing should look like in [coppwr](https://flathub.org/de/apps/io.github.dimtpap.coppwr). If you don't use EasyEffects, the "Virtual Surround Source" should be directly connected to your headphones.
+To check if everything is working correctly, this is what audio routing should look like in [coppwr](https://flathub.org/en/apps/io.github.dimtpap.coppwr). If you don't use EasyEffects, the "Virtual Surround Source" should be directly connected to your headphones.
 <br>
-<img width="3401" height="849" alt="Bildschirmfoto_20260712_182628" src="https://github.com/user-attachments/assets/1bdb0cec-f318-4f50-9469-1ef502a2bc19" />
+<img width="3401" height="849" alt="Audio routing in coppwr" src="https://github.com/user-attachments/assets/1bdb0cec-f318-4f50-9469-1ef502a2bc19" />
 
-## Building
+## Building and contributing
 
-### Native
-
-#### Dependencies for building the native package or AppImage
-
-Arch Linux: `sudo pacman -S git ninja libpipewire base-devel extra-cmake-modules cmake kirigami ki18n kcoreaddons breeze kiconthemes qt6-base qt6-declarative qqc2-desktop-style`
-
-For other distributions, just look up how the packages are called in your distro: https://pkgs.org
-
-#### Native (for users)
-
-1. Clone repository: `git clone https://github.com/Berny23/virtual-surround-manager.git`
-2. Change directory: `cd virtual-surround-manager`
-3. Prepare Build directory: `cmake -B build -G Ninja`
-4. Build the project: `cmake --build build --config Release`
-5. Install the project: `sudo cmake --install build --config Release`
-
-#### Native (for developers)
-
-1. Clone repository: `git clone https://github.com/Berny23/virtual-surround-manager.git`
-2. Change directory: `cd virtual-surround-manager`
-3. Prepare Build directory and set local install path: `cmake -B build -G Ninja --install-prefix ~/.local`
-4. Build the project: `cmake --build build --config Debug`
-5. Install the project: `cmake --install build --config Debug`
-
-### Flatpak
-
-1. Clone repository: `git clone https://github.com/Berny23/virtual-surround-manager.git`
-2. Change directory: `cd virtual-surround-manager`
-3. Build the flatpak: `flatpak-builder --force-clean --user --install-deps-from=flathub --repo=repo --install flatpak_build ./dist/flatpak/de.berny23.virtual_surround_manager.Devel.json`
-4. Run the program: `flatpak run de.berny23.virtual_surround_manager`
-
-### AppImage
-
-1. Clone repository: `git clone https://github.com/Berny23/virtual-surround-manager.git`
-2. Change directory: `cd virtual-surround-manager`
-3. Build the AppImage: `./dist/appimage/build_virtual_surround_manager.sh`
-4. Make executable: `chmod +x ./build_appimage/virtual-surround-manager-unknown-x86_64.AppImage`
-5. Run the program: `./build_appimage/virtual-surround-manager-unknown-x86_64.AppImage`
+See [docs/BUILDING.md](docs/BUILDING.md) for building from source and adding translations.
 
 ## Acknowledgements
 
 - The [EasyEffects](https://github.com/wwmm/easyeffects) project for research on the API, because the PipeWire docs are quite lacking for beginners
 - The [HeSuVi](https://hesuvi.net) project for their awesome collection of HRIR WAV files
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
