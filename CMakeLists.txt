@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project("Virtual Surround Manager" VERSION 1.3.1 LANGUAGES CXX)
+project(virtual-surround-manager VERSION 1.3.1 LANGUAGES CXX)
 
 set(APPLICATION_ID "de.berny23.virtual_surround_manager")
 set(APPLICATION_NAME "Virtual Surround")
@@ -29,7 +29,7 @@ find_package(Qt6 REQUIRED COMPONENTS
     QuickControls2
     Widgets
 )
-find_package(KF6 REQUIRED COMPONENTS
+find_package(KF6 6.8 REQUIRED COMPONENTS
     Kirigami
     I18n
     CoreAddons
@@ -43,7 +43,7 @@ ecm_find_qmlmodule(org.kde.kirigami REQUIRED)
 find_package(PkgConfig REQUIRED)
 
 # PipeWire dependencies
-pkg_check_modules(PIPEWIRE REQUIRED libpipewire-0.3)
+pkg_check_modules(PIPEWIRE IMPORTED_TARGET REQUIRED libpipewire-0.3)
 
 # Flatpak stuff
 if(IS_FLATPAK)

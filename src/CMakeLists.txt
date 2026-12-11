@@ -30,10 +30,8 @@ target_link_libraries(virtual-surround-manager
     KF6::ConfigCore
 )
 
-# PipeWire libraries
-target_include_directories(virtual-surround-manager PRIVATE ${PIPEWIRE_INCLUDE_DIRS})
-target_compile_options(virtual-surround-manager PRIVATE ${PIPEWIRE_CFLAGS_OTHER})
-target_link_libraries(virtual-surround-manager PRIVATE ${PIPEWIRE_LIBRARIES})
+# PipeWire libraries (imported target marks its headers as system headers, hiding their warnings)
+target_link_libraries(virtual-surround-manager PRIVATE PkgConfig::PIPEWIRE)
 
 # Flatpak stuff
 if(IS_FLATPAK)

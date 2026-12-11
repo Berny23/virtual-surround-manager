@@ -3,7 +3,7 @@
 #include "tray_icon.h"
 #include <KAboutData>
 #include <KIconTheme>
-#include <KLocalizedContext>
+#include <KLocalizedQmlContext>
 #include <KLocalizedString>
 #include <QApplication>
 #include <QIcon>
@@ -138,7 +138,7 @@ int main(int argc, char *argv[]) {
 
     // Add main page and supply context
     QQmlApplicationEngine engine;
-    engine.rootContext()->setContextObject(new KLocalizedContext(&engine));
+    KLocalization::setupLocalizedContext(&engine);
     engine.rootContext()->setContextProperty(QStringLiteral("frontendManager"), frontend_manager);
     engine.rootContext()->setContextProperty(QStringLiteral("trayIcon"), tray_icon);
     engine.loadFromModule("de.berny23.virtual_surround_manager", "Main");
