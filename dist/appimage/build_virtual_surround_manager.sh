@@ -28,6 +28,17 @@ echo "Bundling AppImage..."
 echo "---------------------------------------------------------------"
 wget --retry-connrefused --tries=30 "$SHARUN" -O ./quick-sharun.sh
 chmod +x ./quick-sharun.sh
+# Only bundle the QML modules the app imports, not all of /usr/lib/qt6/qml (Plasma, KWin, FFmpeg...).
+# The org.kde.desktop style is chosen at runtime, so scan it as well.
+QML_DIR=/usr/lib/qt6/qml
+ADD_DIR=$(
+	for root in ./src/qml "$QML_DIR"/org/kde/desktop; do
+		/usr/lib/qt6/qmlimportscanner -rootPath "$root" -importPath "$QML_DIR"
+	done | sed -n 's/^ *"path": "\(.*\)",*$/\1/p' | sort -u
+)
+export ADD_DIR
+export DEPLOY_QML=0
+
 # The filter-chain module runs inside the app and needs its graph plugins and the mixer, quick-sharun only bundles client modules
 ./quick-sharun.sh ./build_install/bin/virtual-surround-manager \
 	/usr/lib/pipewire-0.3/libpipewire-module-filter-chain.so \
@@ -38,5 +49,15 @@ chmod +x ./quick-sharun.sh
 # Copy files that are not auto-detected
 cp -r ./build_install/share/virtual-surround-manager ./AppDir/share/
 cp -r ./build_install/share/locale                   ./AppDir/share/
+
+# Translations of the KDE libraries (About page, Kirigami controls), removed by DEBLOAT_LOCALE
+for f in libkirigami6_qt.qm kirigami-addons6.mo qqc2desktopstyle_qt.qm ki18n6.mo kcoreaddons6_qt.qm kconfig6_qt.qm kiconthemes6.mo; do
+	for src in /usr/share/locale/*/LC_MESSAGES/"$f"; do
+		[ -f "$src" ] || continue
+		dst=./AppDir/share/locale/${src#/usr/share/locale/}
+		mkdir -p "${dst%/*}"
+		cp "$src" "$dst"
+	done
+done
 
 ./quick-sharun.sh --make-appimage
