@@ -103,8 +103,8 @@
                         {
                             "type": "git",
                             "url": "https://gitlab.freedesktop.org/pipewire/pipewire.git",
-                            "tag": "1.6.8",
-                            "commit": "b741e0c74f5436f0c925f7741140db0efd32cf4e"
+                            "tag": "1.6.12",
+                            "commit": "d3069f761fe7d6e54980d55d59de22ce8cdf6bb4"
                         }
                     ]
                 },
@@ -126,8 +126,8 @@
                         {
                             "type": "git",
                             "url": "https://github.com/flatpak/libportal.git",
-                            "tag": "0.10.0",
-                            "commit": "c23024018c8eb076549a1517fcb2d7f80d3e2ed5"
+                            "tag": "0.11.0",
+                            "commit": "fc4d62cfe131e8494c82f597f92b2234d584c367"
                         }
                     ]
                 }
