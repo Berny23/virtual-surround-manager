@@ -2,6 +2,7 @@
 #include "pipewire_manager.h"
 #include "tray_icon.h"
 #include <KAboutData>
+#include <KIconLoader>
 #include <KIconTheme>
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
@@ -58,6 +59,14 @@ static std::unique_ptr<QLockFile> get_lock_file() {
 }
 
 int main(int argc, char *argv[]) {
+#ifdef IS_FLATPAK
+    // Qt picks its portal theme in a sandbox, which ignores the Plasma icon theme.
+    // The KDE theme reads it through the settings portal instead.
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORMTHEME") && qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QStringLiteral("KDE"))) {
+        qputenv("QT_QPA_PLATFORMTHEME", "kde");
+    }
+#endif
+
     // Initialize GUI
     KIconTheme::initTheme();
     QApplication app(argc, argv);
@@ -67,6 +76,11 @@ int main(int argc, char *argv[]) {
     QApplication::setOrganizationDomain(QStringLiteral("berny23.de"));
     QApplication::setApplicationName(QStringLiteral("virtual-surround-manager"));
     QApplication::setDesktopFileName(QStringLiteral(APPLICATION_ID));
+#ifdef IS_FLATPAK
+    // KIconTheme caches the theme before the KDE platform theme reports it, so it falls back to Breeze. Re-read it.
+    KIconTheme::reconfigure();
+    KIconLoader::global()->reconfigure(QString());
+#endif
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral(APPLICATION_ID)));
 
     // Set theme
