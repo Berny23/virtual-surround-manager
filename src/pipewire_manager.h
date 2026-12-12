@@ -69,7 +69,7 @@ class PipeWireManager : public QObject {
     //
     void request_output_devices();
 
-    Q_SIGNAL void error_occured(const QString &message);
+    Q_SIGNAL void error_occurred(const QString &message);
     // Node names and descriptions of all sinks except the bridge sink, emitted from the PipeWire thread
     Q_SIGNAL void output_devices_changed(const QStringList &names, const QStringList &descriptions);
 

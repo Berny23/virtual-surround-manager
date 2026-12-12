@@ -153,8 +153,28 @@ msgstr "退出"
 # === Error messages ===
 
 msgctxt "@label"
-msgid "An error occured: %1"
+msgid "An error occurred: %1"
 msgstr "发生错误：%1"
+
+msgctxt "@info"
+msgid "Failed to connect to the PipeWire audio service."
+msgstr "无法连接到 PipeWire 音频服务。"
+
+msgctxt "@info"
+msgid "Unsupported HRIR file. Only HeSuVi WAV files with 14 or 7 channels are supported."
+msgstr "不支持的 HRIR 文件。仅支持 14 或 7 声道的 HeSuVi WAV 文件。"
+
+msgctxt "@info"
+msgid "Error creating virtual surround device. Invalid channels."
+msgstr "创建虚拟环绕声设备时出错。声道无效。"
+
+msgctxt "@info"
+msgid "Error creating virtual surround device."
+msgstr "创建虚拟环绕声设备时出错。"
+
+msgctxt "@info"
+msgid "Selected HRIR file does not exist in your filesystem."
+msgstr "所选的 HRIR 文件在文件系统中不存在。"
 
 # === Info messages ===
 

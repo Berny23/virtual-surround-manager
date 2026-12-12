@@ -18,11 +18,9 @@ Kirigami.ApplicationWindow {
     // Intercept close event to minimize to tray instead of quitting
     onClosing: event => {
         // Only intercept if tray icon is visible, to prevent being unable to close app after changing tray icon setting from hidden to visible
-        if (trayIcon.is_visible()) {
+        if (trayIcon && trayIcon.is_visible()) {
             event.accepted = false;
-            if (trayIcon !== null && trayIcon.hide_main_window !== undefined) {
-                trayIcon.hide_main_window();
-            }
+            trayIcon.hide_main_window();
         }
     }
 
@@ -84,7 +82,7 @@ Kirigami.ApplicationWindow {
                 id: errorMessage
                 Layout.fillWidth: true
                 type: Kirigami.MessageType.Error
-                text: i18nc("@label", "An error occured: %1", frontendManager.errorMessage)
+                text: i18nc("@label", "An error occurred: %1", frontendManager.errorMessage)
                 visible: frontendManager.errorMessage.length > 0
                 showCloseButton: true
             }

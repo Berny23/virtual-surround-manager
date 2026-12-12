@@ -23,9 +23,9 @@ FrontendManager::FrontendManager(PipeWireManager *pipewire_manager, KConfig *con
     m_pipewire_manager = pipewire_manager;
     m_config = config;
     m_config_settings = m_config->group(QStringLiteral("Settings"));
-    connect(m_pipewire_manager, &PipeWireManager::error_occured, this, &FrontendManager::set_error_message);
+    connect(m_pipewire_manager, &PipeWireManager::error_occurred, this, &FrontendManager::set_error_message);
     if (!m_pipewire_manager->is_connected())
-        set_error_message(QStringLiteral("Failed connecting to PipeWire audio service."));
+        set_error_message(i18nc("@info", "Failed to connect to the PipeWire audio service."));
 
     // Initialize UI values
 
@@ -67,7 +67,7 @@ FrontendManager::FrontendManager(PipeWireManager *pipewire_manager, KConfig *con
 bool FrontendManager::does_hrir_wav_file_exist(const QString &file_path) {
     if (!QFile(file_path).exists()) {
         qWarning("does_hrir_wav_file_exist: HRIR file does not exist: %s", file_path.toStdString().c_str());
-        set_error_message(QStringLiteral("Selected HRIR file does not exist in your filesystem."));
+        set_error_message(i18nc("@info", "Selected HRIR file does not exist in your filesystem."));
         return false;
     }
     return true;

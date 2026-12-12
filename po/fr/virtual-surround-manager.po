@@ -148,8 +148,28 @@ msgstr "Quitter"
 # === Error messages ===
 
 msgctxt "@label"
-msgid "An error occured: %1"
+msgid "An error occurred: %1"
 msgstr "Une erreur s'est produite : %1"
+
+msgctxt "@info"
+msgid "Failed to connect to the PipeWire audio service."
+msgstr "Impossible de se connecter au service audio PipeWire."
+
+msgctxt "@info"
+msgid "Unsupported HRIR file. Only HeSuVi WAV files with 14 or 7 channels are supported."
+msgstr "Fichier HRIR non pris en charge. Seuls les fichiers WAV HeSuVi à 14 ou 7 canaux sont pris en charge."
+
+msgctxt "@info"
+msgid "Error creating virtual surround device. Invalid channels."
+msgstr "Erreur lors de la création du périphérique de son surround virtuel. Canaux non valides."
+
+msgctxt "@info"
+msgid "Error creating virtual surround device."
+msgstr "Erreur lors de la création du périphérique de son surround virtuel."
+
+msgctxt "@info"
+msgid "Selected HRIR file does not exist in your filesystem."
+msgstr "Le fichier HRIR sélectionné n'existe pas dans votre système de fichiers."
 
 # === Info messages ===
 

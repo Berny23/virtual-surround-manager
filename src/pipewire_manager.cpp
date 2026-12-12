@@ -1,4 +1,5 @@
 #include "pipewire_manager.h"
+#include <KLocalizedString>
 #include <array>
 #include <algorithm>
 #include <cmath>
@@ -428,7 +429,7 @@ string build_filter_graph(const string &hrir_wav_path, std::span<const std::stri
 bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path, const string &channels, const string &output_device, int volume_boost) {
     if (!core) {
         qWarning("create_virtual_surround_module: Not connected to PipeWire");
-        Q_EMIT error_occured(QStringLiteral("Failed connecting to PipeWire audio service."));
+        Q_EMIT error_occurred(i18nc("@info", "Failed to connect to the PipeWire audio service."));
         return false;
     }
     if (hrir_wav_path.empty()) {
@@ -445,7 +446,7 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
         layout = &hesuvi_7_channels;
     else {
         qWarning("create_virtual_surround_module: Unsupported HRIR file with %u channels", wav_channels);
-        Q_EMIT error_occured(QStringLiteral("Unsupported HRIR file. Only HeSuVi WAV files with 14 or 7 channels are supported."));
+        Q_EMIT error_occurred(i18nc("@info", "Unsupported HRIR file. Only HeSuVi WAV files with 14 or 7 channels are supported."));
         return false;
     }
 
@@ -456,7 +457,7 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
         positions = positions_5_1;
     else {
         qWarning("create_virtual_surround_module: Invalid channels");
-        Q_EMIT error_occured(QStringLiteral("Error creating virtual surround device. Invalid channels."));
+        Q_EMIT error_occurred(i18nc("@info", "Error creating virtual surround device. Invalid channels."));
         return false;
     }
 
@@ -512,7 +513,7 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
         if (!bridge) {
             pw_thread_loop_unlock(thread_loop);
             qWarning("create_virtual_surround_module: Failed to create bridge sink");
-            Q_EMIT error_occured(QStringLiteral("Error creating virtual surround device."));
+            Q_EMIT error_occurred(i18nc("@info", "Error creating virtual surround device."));
             return false;
         }
         bridge_channels = channels;
@@ -527,7 +528,7 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
     if (!module) {
         pw_thread_loop_unlock(thread_loop);
         qWarning("create_virtual_surround_module: Failed to load module into PipeWire context");
-        Q_EMIT error_occured(QStringLiteral("Error creating virtual surround device."));
+        Q_EMIT error_occurred(i18nc("@info", "Error creating virtual surround device."));
         return false;
     }
 

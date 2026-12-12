@@ -148,8 +148,28 @@ msgstr "Beenden"
 # === Error messages ===
 
 msgctxt "@label"
-msgid "An error occured: %1"
+msgid "An error occurred: %1"
 msgstr "Ein Fehler ist aufgetreten: %1"
+
+msgctxt "@info"
+msgid "Failed to connect to the PipeWire audio service."
+msgstr "Verbindung zum PipeWire-Audiodienst fehlgeschlagen."
+
+msgctxt "@info"
+msgid "Unsupported HRIR file. Only HeSuVi WAV files with 14 or 7 channels are supported."
+msgstr "Nicht unterstützte HRIR-Datei. Nur HeSuVi-WAV-Dateien mit 14 oder 7 Kanälen werden unterstützt."
+
+msgctxt "@info"
+msgid "Error creating virtual surround device. Invalid channels."
+msgstr "Fehler beim Erstellen des virtuellen Raumklanggeräts. Ungültige Kanäle."
+
+msgctxt "@info"
+msgid "Error creating virtual surround device."
+msgstr "Fehler beim Erstellen des virtuellen Raumklanggeräts."
+
+msgctxt "@info"
+msgid "Selected HRIR file does not exist in your filesystem."
+msgstr "Die ausgewählte HRIR-Datei existiert nicht in Ihrem Dateisystem."
 
 # === Info messages ===
 
