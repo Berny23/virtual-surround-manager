@@ -90,9 +90,23 @@ int PipeWireManager::on_metadata_property(void *data,
     if (!key)
         return 0;
 
+    // The bridge sink must never be the default device, the effect output would play into itself
+    if (strcmp(key, "default.configured.audio.sink") == 0) {
+        if (parse_default_sink_name(value) == manager->capture_node_name) {
+            const string &previous = manager->configured_default_sink;
+            pw_metadata_set_property(manager->metadata, subject, key, "Spa:String:JSON", previous.empty() ? nullptr : previous.c_str());
+            qInfo("on_metadata_property: Bridge sink selected as default device, restored previous default");
+        } else {
+            manager->configured_default_sink = value ? value : "";
+        }
+        return 0;
+    }
+
     // Track the default sink so we know which streams follow it
     if (strcmp(key, "default.audio.sink") == 0) {
         const string new_default = parse_default_sink_name(value);
+        if (new_default == manager->capture_node_name)
+            return 0;
         if (new_default != manager->default_sink_name) {
             manager->default_sink_name = new_default;
             qDebug("on_metadata_property: Default sink is now '%s'", new_default.c_str());

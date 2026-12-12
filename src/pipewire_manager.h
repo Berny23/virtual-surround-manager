@@ -103,6 +103,8 @@ class PipeWireManager : public QObject {
     string bridge_channels;
 
     string default_sink_name;
+    // Raw value of default.configured.audio.sink, restored if someone selects the bridge sink as default
+    string configured_default_sink;
 
     QMap<uint32_t, string> metadata_targets;
     // Target from each stream's own props, needed to re-decide when a metadata target is removed
