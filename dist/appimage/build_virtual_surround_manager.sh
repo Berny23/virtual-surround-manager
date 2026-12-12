@@ -4,7 +4,9 @@ set -eu
 
 ARCH=$(uname -m)
 VERSION="${VERSION:-unknown}"
-SHARUN="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh"
+# Pinned commit of pkgforge-dev/Anylinux-AppImages, keep in sync with install_dependencies.sh
+TOOLS_COMMIT=e6fe781bbd8baf37a4125fc4773232d4aaa47883
+SHARUN="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/$TOOLS_COMMIT/useful-tools/quick-sharun.sh"
 
 export ARCH
 export VERSION
