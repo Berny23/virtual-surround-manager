@@ -479,10 +479,10 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
     args += "media.name = \"Virtual Surround Manager\"\n";
     args += "filter.graph = " + build_filter_graph(hrir_wav_path, positions, *layout, volume_boost) + "\n";
     // Capture node records the bridge sink's monitor, never anything else
-    args += "capture.props = { node.name = " + string(effect_capture_node_name) + " stream.capture.sink = true target.object = " + string(capture_node_name) + " node.dont-fallback = true node.passive = true audio.channels = " + std::to_string(positions.size()) + " audio.position = [ " + sink_positions + "] }\n";
+    args += "capture.props = { node.name = " + string(effect_capture_node_name) + " stream.capture.sink = true target.object = " + string(capture_node_name) + " node.dont-fallback = true node.passive = true state.restore-props = false audio.channels = " + std::to_string(positions.size()) + " audio.position = [ " + sink_positions + "] }\n";
     // Playback node sends the stereo result to the selected device, WirePlumber falls back to the default one if it is missing
     const string target = output_device.empty() ? "" : " target.object = " + quote_json(output_device);
-    args += "playback.props = { node.name = " + string(playback_node_name) + target + " node.passive = true audio.channels = 2 audio.position = [ FL FR ] }\n";
+    args += "playback.props = { node.name = " + string(playback_node_name) + target + " node.passive = true state.restore-props = false audio.channels = 2 audio.position = [ FL FR ] }\n";
     args += "}";
 
     pw_thread_loop_lock(thread_loop);
@@ -505,6 +505,9 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
             PW_KEY_MEDIA_CLASS, "Audio/Sink",
             "audio.position", bridge_positions.c_str(),
             "monitor.channel-volumes", "true",
+            PW_KEY_NODE_VIRTUAL, "true",
+            // Otherwise WirePlumber restores an old mute or volume, silencing virtual surround with no visible reason
+            "state.restore-props", "false",
             nullptr);
         pw_properties_setf(props, PW_KEY_AUDIO_CHANNELS, "%zu", positions.size());
 
