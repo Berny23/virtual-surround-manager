@@ -57,7 +57,9 @@ void PipeWireManager::decide_stream(uint32_t id, const string &props_target) {
 
     decided_streams.insert(id);
 
-    if (stream_follows_default(id, props_target)) {
+    if (is_app_excluded(stream_keys.value(id))) {
+        qDebug("decide_stream: Node %u left alone (application excluded)", id);
+    } else if (stream_follows_default(id, props_target)) {
         pw_metadata_set_property(metadata, id, PW_KEY_TARGET_OBJECT, "Spa:String:JSON", capture_node_name);
         routed_node_ids.insert(id);
         qDebug("decide_stream: Node %u routed to sink '%s'", id, capture_node_name);
@@ -70,7 +72,8 @@ void PipeWireManager::on_node_info(void *data, const struct pw_node_info *info) 
     NodeBinding *binding = static_cast<NodeBinding *>(data);
     PipeWireManager *manager = binding->manager;
 
-    if (!info || !info->props)
+    // State changes come without props, which would clear the target and key
+    if (!info || !info->props || !(info->change_mask & PW_NODE_CHANGE_MASK_PROPS))
         return;
 
     const char *target = spa_dict_lookup(info->props, PW_KEY_TARGET_OBJECT);
@@ -78,6 +81,7 @@ void PipeWireManager::on_node_info(void *data, const struct pw_node_info *info) 
         target = spa_dict_lookup(info->props, "target.node");
     const string props_target = (target && strlen(target) > 0) ? target : "";
     manager->props_targets[binding->id] = props_target;
+    manager->stream_keys[binding->id] = read_stream_info(info->props).key;
     manager->decide_stream(binding->id, props_target);
 }
 
@@ -137,6 +141,7 @@ int PipeWireManager::on_metadata_property(void *data,
         pw_metadata_set_property(manager->metadata, subject, PW_KEY_TARGET_OBJECT, "Spa:String:JSON", manager->capture_node_name);
         qDebug("on_metadata_property: Node %u re-routed to sink '%s'", subject, manager->capture_node_name);
     } else if (value == nullptr && manager->decided_streams.contains(subject) && !manager->routed_node_ids.contains(subject) &&
+               !manager->is_app_excluded(manager->stream_keys.value(subject)) &&
                manager->stream_follows_default(subject, manager->props_targets.value(subject))) {
         // Another app (e.g. EasyEffects) released the stream, so it follows the default device again
         pw_metadata_set_property(manager->metadata, subject, PW_KEY_TARGET_OBJECT, "Spa:String:JSON", manager->capture_node_name);
@@ -245,6 +250,7 @@ void PipeWireManager::registry_event_global_remove(void *data, uint32_t id) {
     manager->routed_node_ids.remove(id);
     manager->decided_streams.remove(id);
     manager->props_targets.remove(id);
+    manager->stream_keys.remove(id);
     if (id == manager->bridge_node_id)
         manager->bridge_node_id = SPA_ID_INVALID;
     if (manager->link_input_nodes.remove(id))
@@ -270,7 +276,29 @@ void PipeWireManager::device_registry_event_global(void *data,
 
     const char *node_name = spa_dict_lookup(props, PW_KEY_NODE_NAME);
     const char *node_media_class = spa_dict_lookup(props, PW_KEY_MEDIA_CLASS);
-    if (!node_name || !node_media_class)
+    if (!node_media_class)
+        return;
+
+    // Output streams are listed for the application filter, with the same exceptions as routing
+    if (strcmp(node_media_class, "Stream/Output/Audio") == 0) {
+        const char *node_media_role = spa_dict_lookup(props, PW_KEY_MEDIA_ROLE);
+        if ((node_media_role && strcmp(node_media_role, "Notification") == 0) || manager->stream_bindings.contains(id))
+            return;
+        if (node_name && (strcmp(node_name, manager->playback_node_name) == 0 || std::ranges::find(ignored_node_names, node_name) != ignored_node_names.end()))
+            return;
+
+        // The registry global lacks the binary and media name, so bind the node for its full props
+        pw_proxy *proxy = static_cast<pw_proxy *>(pw_registry_bind(manager->device_registry, id, PW_TYPE_INTERFACE_Node, PW_VERSION_NODE, 0));
+        if (!proxy)
+            return;
+        NodeBinding *binding = new NodeBinding{manager, id, proxy, {}};
+        spa_zero(binding->listener);
+        pw_node_add_listener(reinterpret_cast<pw_node *>(binding->proxy), &binding->listener, &manager->stream_node_events, binding);
+        manager->stream_bindings.insert(id, binding);
+        return;
+    }
+
+    if (!node_name)
         return;
     if (strcmp(node_media_class, "Audio/Sink") != 0 && strcmp(node_media_class, "Audio/Duplex") != 0)
         return;
@@ -288,6 +316,94 @@ void PipeWireManager::device_registry_event_global_remove(void *data, uint32_t i
     PipeWireManager *manager = static_cast<PipeWireManager *>(data);
     if (manager->sinks.remove(id))
         manager->notify_output_devices();
+
+    auto binding = manager->stream_bindings.find(id);
+    if (binding != manager->stream_bindings.end()) {
+        manager->destroy_binding(binding.value());
+        manager->stream_bindings.erase(binding);
+    }
+    if (manager->streams.remove(id))
+        manager->notify_streams();
+}
+
+PipeWireManager::StreamInfo PipeWireManager::read_stream_info(const struct spa_dict *props) {
+    const auto lookup = [props](const char *key) -> string {
+        const char *value = spa_dict_lookup(props, key);
+        return value ? value : "";
+    };
+
+    StreamInfo stream{lookup(PW_KEY_APP_NAME), lookup(PW_KEY_APP_PROCESS_BINARY), lookup(PW_KEY_MEDIA_NAME)};
+    if (stream.key.empty())
+        stream.key = stream.binary;
+    if (stream.key.empty())
+        stream.key = lookup(PW_KEY_NODE_NAME);
+    return stream;
+}
+
+bool PipeWireManager::is_app_excluded(const string &key) const {
+    return app_list.contains(key) != app_allow_mode;
+}
+
+void PipeWireManager::on_stream_info(void *data, const struct pw_node_info *info) {
+    NodeBinding *binding = static_cast<NodeBinding *>(data);
+    PipeWireManager *manager = binding->manager;
+
+    // State changes are frequent, only props matter here
+    if (!info || !info->props || !(info->change_mask & PW_NODE_CHANGE_MASK_PROPS))
+        return;
+
+    const StreamInfo stream = read_stream_info(info->props);
+    auto existing = manager->streams.constFind(binding->id);
+    if (existing != manager->streams.cend() && existing.value() == stream)
+        return;
+    manager->streams[binding->id] = stream;
+    manager->notify_streams();
+}
+
+void PipeWireManager::notify_streams() {
+    QVariantList list;
+    for (const StreamInfo &stream : std::as_const(streams))
+        list.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(stream.key)},
+                                {QStringLiteral("binary"), QString::fromStdString(stream.binary)},
+                                {QStringLiteral("mediaName"), QString::fromStdString(stream.media_name)}});
+    Q_EMIT streams_changed(list);
+}
+
+void PipeWireManager::request_streams() {
+    if (!thread_loop)
+        return;
+    pw_thread_loop_lock(thread_loop);
+    notify_streams();
+    pw_thread_loop_unlock(thread_loop);
+}
+
+void PipeWireManager::set_app_filter(bool allow_mode, const QStringList &apps) {
+    if (thread_loop)
+        pw_thread_loop_lock(thread_loop);
+
+    app_allow_mode = allow_mode;
+    app_list.clear();
+    for (const QString &app : apps)
+        app_list.insert(app.toStdString());
+
+    // Apply to streams that are already playing
+    if (metadata && is_registry_listener_added) {
+        for (const uint32_t id : std::as_const(decided_streams)) {
+            const bool excluded = is_app_excluded(stream_keys.value(id));
+            if (excluded && routed_node_ids.contains(id)) {
+                routed_node_ids.remove(id);
+                pw_metadata_set_property(metadata, id, PW_KEY_TARGET_OBJECT, "Spa:String:JSON", nullptr);
+                qDebug("set_app_filter: Node %u released (application excluded)", id);
+            } else if (!excluded && !routed_node_ids.contains(id) && stream_follows_default(id, props_targets.value(id))) {
+                routed_node_ids.insert(id);
+                pw_metadata_set_property(metadata, id, PW_KEY_TARGET_OBJECT, "Spa:String:JSON", capture_node_name);
+                qDebug("set_app_filter: Node %u routed to sink '%s'", id, capture_node_name);
+            }
+        }
+    }
+
+    if (thread_loop)
+        pw_thread_loop_unlock(thread_loop);
 }
 
 void PipeWireManager::notify_output_devices() {
@@ -617,6 +733,7 @@ void PipeWireManager::disable_routing() {
     decided_streams.clear();
     metadata_targets.clear();
     props_targets.clear();
+    stream_keys.clear();
 
     for (auto it = node_bindings.begin(); it != node_bindings.end(); ++it)
         destroy_binding(it.value());
@@ -705,6 +822,9 @@ PipeWireManager::PipeWireManager() {
 void PipeWireManager::release() {
     if (thread_loop)
         pw_thread_loop_stop(thread_loop);
+    for (NodeBinding *binding : std::as_const(stream_bindings))
+        destroy_binding(binding);
+    stream_bindings.clear();
     if (core) {
         pw_core_disconnect(core);
         core = nullptr;

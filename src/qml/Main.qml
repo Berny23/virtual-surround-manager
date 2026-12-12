@@ -30,9 +30,26 @@ Kirigami.ApplicationWindow {
         Settings {}
     }
     Component {
+        id: applicationsPage
+        Applications {}
+    }
+    Component {
         id: aboutPage
         Kirigami.AboutPage {
             aboutData: About
+        }
+    }
+
+    // Opens a page on top of the main page, replacing any other open page
+    function openPage(page: Component) {
+        pageStack.layers.clear();
+        pageStack.layers.push(page);
+    }
+
+    Connections {
+        target: trayIcon
+        function onPage_requested(page: string) {
+            root.openPage(page === "applications" ? applicationsPage : settingsPage);
         }
     }
 
@@ -42,12 +59,17 @@ Kirigami.ApplicationWindow {
             Kirigami.Action {
                 text: i18nc("@title:window", "Settings")
                 icon.name: "preferences-other"
-                onTriggered: pageStack.layers.push(settingsPage)
+                onTriggered: root.openPage(settingsPage)
+            },
+            Kirigami.Action {
+                text: i18nc("@title:window", "Applications")
+                icon.name: "applications-multimedia"
+                onTriggered: root.openPage(applicationsPage)
             },
             Kirigami.Action {
                 text: i18nc("@action", "About Virtual Surround")
                 icon.name: "help-about"
-                onTriggered: pageStack.layers.push(aboutPage)
+                onTriggered: root.openPage(aboutPage)
             }
         ]
     }

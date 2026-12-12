@@ -109,6 +109,52 @@ msgctxt "@item:valuesuffix volume in decibels"
 msgid "+%1 dB"
 msgstr "+%1 dB"
 
+# === Applications page ===
+
+msgctxt "@title:window"
+msgid "Applications"
+msgstr "Applications"
+
+msgctxt "@title:group"
+msgid "Mode"
+msgstr "Mode"
+
+msgctxt "@label:combobox"
+msgid "Virtualized applications"
+msgstr "Applications virtualisées"
+
+msgctxt "@info:description"
+msgid "Applied instantly."
+msgstr "Appliqué instantanément."
+
+msgctxt "@option"
+msgid "All except disabled ones"
+msgstr "Toutes sauf celles désactivées"
+
+msgctxt "@option"
+msgid "Only enabled ones"
+msgstr "Uniquement celles activées"
+
+msgctxt "@title:group"
+msgid "Running applications"
+msgstr "Applications en cours d'exécution"
+
+msgctxt "@title:group"
+msgid "Rules for other applications"
+msgstr "Règles pour les autres applications"
+
+msgctxt "@info"
+msgid "Virtual surround is disabled. These rules apply once it is enabled on the main page."
+msgstr "Le son surround virtuel est désactivé. Ces règles s'appliquent dès qu'il est activé sur la page principale."
+
+msgctxt "@info"
+msgid "Applications appear here while they play audio."
+msgstr "Les applications apparaissent ici pendant qu'elles lisent de l'audio."
+
+msgctxt "@action:button"
+msgid "Remove"
+msgstr "Supprimer"
+
 # === About page ===
 
 msgctxt "@title"

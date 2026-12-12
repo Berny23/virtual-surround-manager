@@ -34,6 +34,9 @@ class TrayIcon : public QObject {
     Q_INVOKABLE void toggle_virtual_surround();
     Q_INVOKABLE void update_toggle_action_state();
 
+    // Asks the main window to open a page ("settings" or "applications")
+    Q_SIGNAL void page_requested(const QString &page);
+
   private:
     void on_profile_selected();
     void update_ui_state();

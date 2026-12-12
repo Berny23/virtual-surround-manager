@@ -45,6 +45,11 @@ class FrontendManager : public QObject {
     // Gain added to the virtual surround output in dB
     Q_PROPERTY(int volumeBoost READ get_volume_boost WRITE set_volume_boost NOTIFY volume_boost_changed)
 
+    // "block" virtualizes all applications except the listed ones, "allow" only the listed ones
+    Q_PROPERTY(QString appFilterMode READ get_app_filter_mode WRITE set_app_filter_mode NOTIFY app_filter_mode_changed)
+    // Playing and listed applications as {key, subtitle, playing, enabled} entries
+    Q_PROPERTY(QVariantList applications READ get_applications NOTIFY applications_changed)
+
     // The selected startup setting
     Q_PROPERTY(QString startupUi READ get_startup_ui WRITE set_startup_ui NOTIFY startup_ui_changed)
     // Whether autostart is enabled or not
@@ -92,6 +97,19 @@ class FrontendManager : public QObject {
     void set_volume_boost(int value);
     Q_SIGNAL void volume_boost_changed();
 
+    QString get_app_filter_mode() const;
+    void set_app_filter_mode(const QString &value);
+    Q_SIGNAL void app_filter_mode_changed();
+
+    QVariantList get_applications() const;
+    Q_SIGNAL void applications_changed();
+
+    // Enables or disables virtual surround for an application, applied instantly
+    Q_INVOKABLE void set_application_enabled(const QString &key, bool enabled);
+
+    // Removes an application from the list of the current mode
+    Q_INVOKABLE void remove_application(const QString &key);
+
     QString get_startup_ui() const;
     void set_startup_ui(const QString &value);
     Q_SIGNAL void startup_ui_changed();
@@ -116,6 +134,10 @@ class FrontendManager : public QObject {
     QStringList m_output_device_names;
     QStringList m_output_device_descriptions;
     int m_volume_boost = 0;
+    QString m_app_filter_mode;
+    QStringList m_blocked_apps;
+    QStringList m_allowed_apps;
+    QVariantList m_streams;
     QString m_startup_ui;
     bool m_autostart_enabled = false;
     bool m_virtual_surround_auto_enabled = false;
@@ -123,12 +145,21 @@ class FrontendManager : public QObject {
     PipeWireManager *m_pipewire_manager;
     KConfig *m_config;
     KConfigGroup m_config_settings;
+    KConfigGroup m_config_applications;
 
     static constexpr int max_volume_boost = 12;
 
     QString hrir_wav_subpath = QStringLiteral("/hrir_wav");
 
     void update_output_devices(const QStringList &names, const QStringList &descriptions);
+
+    void update_streams(const QVariantList &streams);
+
+    // The list the current mode uses
+    QStringList &current_app_list();
+
+    // Passes the filter to PipeWire and saves it
+    void apply_app_filter();
 
     bool does_hrir_wav_file_exist(const QString &file_path);
 

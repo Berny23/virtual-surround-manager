@@ -23,6 +23,7 @@ FrontendManager::FrontendManager(PipeWireManager *pipewire_manager, KConfig *con
     m_pipewire_manager = pipewire_manager;
     m_config = config;
     m_config_settings = m_config->group(QStringLiteral("Settings"));
+    m_config_applications = m_config->group(QStringLiteral("Applications"));
     connect(m_pipewire_manager, &PipeWireManager::error_occurred, this, &FrontendManager::set_error_message);
     if (!m_pipewire_manager->is_connected())
         set_error_message(i18nc("@info", "Failed to connect to the PipeWire audio service."));
@@ -45,6 +46,16 @@ FrontendManager::FrontendManager(PipeWireManager *pipewire_manager, KConfig *con
 
     connect(m_pipewire_manager, &PipeWireManager::output_devices_changed, this, &FrontendManager::update_output_devices);
     m_pipewire_manager->request_output_devices();
+
+    m_app_filter_mode = m_config_applications.readEntry("mode", QString());
+    if (m_app_filter_mode != QStringLiteral("allow"))
+        m_app_filter_mode = QStringLiteral("block");
+    m_blocked_apps = m_config_applications.readEntry("blocked", QStringList());
+    m_allowed_apps = m_config_applications.readEntry("allowed", QStringList());
+    m_pipewire_manager->set_app_filter(m_app_filter_mode == QStringLiteral("allow"), current_app_list());
+
+    connect(m_pipewire_manager, &PipeWireManager::streams_changed, this, &FrontendManager::update_streams);
+    m_pipewire_manager->request_streams();
 
     m_startup_ui = m_config_settings.readEntry("startup_ui", QString());
     // Fallback for malformed config value
@@ -334,6 +345,99 @@ void FrontendManager::set_volume_boost(int value) {
     m_config->sync();
 
     Q_EMIT volume_boost_changed();
+}
+
+QStringList &FrontendManager::current_app_list() {
+    return m_app_filter_mode == QStringLiteral("allow") ? m_allowed_apps : m_blocked_apps;
+}
+
+void FrontendManager::apply_app_filter() {
+    m_pipewire_manager->set_app_filter(m_app_filter_mode == QStringLiteral("allow"), current_app_list());
+
+    // Write to config file
+    m_config_applications.writeEntry("mode", m_app_filter_mode);
+    m_config_applications.writeEntry("blocked", m_blocked_apps);
+    m_config_applications.writeEntry("allowed", m_allowed_apps);
+    m_config->sync();
+
+    Q_EMIT applications_changed();
+}
+
+QString FrontendManager::get_app_filter_mode() const {
+    return m_app_filter_mode;
+}
+
+void FrontendManager::set_app_filter_mode(const QString &value) {
+    if (m_app_filter_mode == value || (value != QStringLiteral("block") && value != QStringLiteral("allow")))
+        return;
+    m_app_filter_mode = value;
+
+    apply_app_filter();
+
+    Q_EMIT app_filter_mode_changed();
+}
+
+QVariantList FrontendManager::get_applications() const {
+    const bool allow_mode = m_app_filter_mode == QStringLiteral("allow");
+    const QStringList &list = allow_mode ? m_allowed_apps : m_blocked_apps;
+
+    QVariantList applications;
+    QStringList keys;
+    for (const QVariant &stream : m_streams) {
+        const QVariantMap map = stream.toMap();
+        const QString key = map.value(QStringLiteral("key")).toString();
+        if (key.isEmpty() || keys.contains(key))
+            continue;
+        keys.append(key);
+
+        // The binary tells generic names apart, e.g. of Wine games
+        QString subtitle = map.value(QStringLiteral("binary")).toString();
+        if (subtitle.isEmpty() || subtitle == key)
+            subtitle = map.value(QStringLiteral("mediaName")).toString();
+
+        applications.append(QVariantMap{{QStringLiteral("key"), key},
+                                        {QStringLiteral("subtitle"), subtitle},
+                                        {QStringLiteral("playing"), true},
+                                        {QStringLiteral("enabled"), list.contains(key) == allow_mode}});
+    }
+
+    // Listed applications that are not playing right now
+    for (const QString &key : list) {
+        if (keys.contains(key))
+            continue;
+        applications.append(QVariantMap{{QStringLiteral("key"), key},
+                                        {QStringLiteral("subtitle"), QString()},
+                                        {QStringLiteral("playing"), false},
+                                        {QStringLiteral("enabled"), allow_mode}});
+    }
+    return applications;
+}
+
+void FrontendManager::update_streams(const QVariantList &streams) {
+    m_streams = streams;
+    Q_EMIT applications_changed();
+}
+
+void FrontendManager::set_application_enabled(const QString &key, bool enabled) {
+    if (key.isEmpty())
+        return;
+
+    // Allow mode lists enabled applications, block mode lists disabled ones
+    QStringList &list = current_app_list();
+    const bool listed = enabled == (m_app_filter_mode == QStringLiteral("allow"));
+    if (list.contains(key) == listed)
+        return;
+    if (listed)
+        list.append(key);
+    else
+        list.removeAll(key);
+
+    apply_app_filter();
+}
+
+void FrontendManager::remove_application(const QString &key) {
+    if (current_app_list().removeAll(key) > 0)
+        apply_app_filter();
 }
 
 QString FrontendManager::get_startup_ui() const {

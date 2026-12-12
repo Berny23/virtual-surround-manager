@@ -114,6 +114,52 @@ msgctxt "@item:valuesuffix volume in decibels"
 msgid "+%1 dB"
 msgstr "+%1 dB"
 
+# === Applications page ===
+
+msgctxt "@title:window"
+msgid "Applications"
+msgstr "应用程序"
+
+msgctxt "@title:group"
+msgid "Mode"
+msgstr "模式"
+
+msgctxt "@label:combobox"
+msgid "Virtualized applications"
+msgstr "虚拟化的应用程序"
+
+msgctxt "@info:description"
+msgid "Applied instantly."
+msgstr "立即生效。"
+
+msgctxt "@option"
+msgid "All except disabled ones"
+msgstr "除已禁用的以外全部"
+
+msgctxt "@option"
+msgid "Only enabled ones"
+msgstr "仅已启用的"
+
+msgctxt "@title:group"
+msgid "Running applications"
+msgstr "正在运行的应用程序"
+
+msgctxt "@title:group"
+msgid "Rules for other applications"
+msgstr "其他应用程序的规则"
+
+msgctxt "@info"
+msgid "Virtual surround is disabled. These rules apply once it is enabled on the main page."
+msgstr "虚拟环绕声已禁用。在主页面上启用后，这些规则才会生效。"
+
+msgctxt "@info"
+msgid "Applications appear here while they play audio."
+msgstr "应用程序在播放音频时会显示在这里。"
+
+msgctxt "@action:button"
+msgid "Remove"
+msgstr "移除"
+
 # === About page ===
 
 msgctxt "@title"

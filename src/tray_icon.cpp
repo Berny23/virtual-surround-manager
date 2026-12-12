@@ -6,16 +6,27 @@ TrayIcon::TrayIcon(QObject *parent) : QObject(parent) {
     m_menu = new QMenu(nullptr);
 
     // Build context menu
-    auto *open_action = m_menu->addAction(i18nc("@action", "Open"));
-    m_toggle_action = m_menu->addAction(i18nc("@action:switch", "Enabled"));
+    auto *open_action = m_menu->addAction(QIcon::fromTheme(QStringLiteral("window")), i18nc("@action", "Open"));
+    m_toggle_action = m_menu->addAction(QIcon::fromTheme(QStringLiteral("audio-headphones")), i18nc("@action:switch", "Enabled"));
     m_toggle_action->setCheckable(true);
-    m_profile_menu = m_menu->addMenu(i18nc("@action", "Profiles"));
+    m_profile_menu = m_menu->addMenu(QIcon::fromTheme(QStringLiteral("view-list-details")), i18nc("@action", "Profiles"));
     m_menu->addSeparator();
-    auto *quit_action = m_menu->addAction(i18nc("@action", "Quit"));
+    auto *settings_action = m_menu->addAction(QIcon::fromTheme(QStringLiteral("preferences-other")), i18nc("@title:window", "Settings"));
+    auto *applications_action = m_menu->addAction(QIcon::fromTheme(QStringLiteral("applications-multimedia")), i18nc("@title:window", "Applications"));
+    m_menu->addSeparator();
+    auto *quit_action = m_menu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), i18nc("@action", "Quit"));
 
     // Connect actions
     QObject::connect(open_action, &QAction::triggered, this, &TrayIcon::show_main_window);
     QObject::connect(m_toggle_action, &QAction::triggered, this, &TrayIcon::toggle_virtual_surround);
+    QObject::connect(settings_action, &QAction::triggered, this, [this] {
+        show_main_window();
+        Q_EMIT page_requested(QStringLiteral("settings"));
+    });
+    QObject::connect(applications_action, &QAction::triggered, this, [this] {
+        show_main_window();
+        Q_EMIT page_requested(QStringLiteral("applications"));
+    });
     QObject::connect(quit_action, &QAction::triggered, this, &TrayIcon::quit_application);
 
     // Double-click / middle-click on tray icon shows main window

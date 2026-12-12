@@ -7,6 +7,7 @@
 #include <QMap>
 #include <QObject>
 #include <QStringList>
+#include <QVariantList>
 #include <pipewire/context.h>
 #include <pipewire/core.h>
 #include <pipewire/extensions/metadata.h>
@@ -24,6 +25,7 @@
 #include <qlogging.h>
 #include <qthread.h>
 #include <qtmetamacros.h>
+#include <set>
 #include <string>
 
 using std::string;
@@ -69,9 +71,22 @@ class PipeWireManager : public QObject {
     //
     void request_output_devices();
 
+    //
+    // Emits streams_changed with the current output streams.
+    //
+    void request_streams();
+
+    //
+    // Sets which applications are virtualized: only the listed ones (allow mode) or all others.
+    // Already playing streams are routed or released at once.
+    //
+    void set_app_filter(bool allow_mode, const QStringList &apps);
+
     Q_SIGNAL void error_occurred(const QString &message);
     // Node names and descriptions of all sinks except the bridge sink, emitted from the PipeWire thread
     Q_SIGNAL void output_devices_changed(const QStringList &names, const QStringList &descriptions);
+    // Output streams as {key, binary, mediaName} entries, emitted from the PipeWire thread
+    Q_SIGNAL void streams_changed(const QVariantList &streams);
 
   private:
     struct pw_thread_loop *thread_loop = nullptr;
@@ -113,6 +128,21 @@ class PipeWireManager : public QObject {
     QMap<uint32_t, uint32_t> link_input_nodes;
     uint32_t bridge_node_id = SPA_ID_INVALID;
 
+    // Application filter, see set_app_filter()
+    bool app_allow_mode = false;
+    std::set<string> app_list;
+    // Application key of each routing-tracked stream
+    QMap<uint32_t, string> stream_keys;
+
+    struct StreamInfo {
+        string key;
+        string binary;
+        string media_name;
+        bool operator==(const StreamInfo &) const = default;
+    };
+    // Output streams seen by the device registry, also while routing is off
+    QMap<uint32_t, StreamInfo> streams;
+
     struct SinkInfo {
         string node_name;
         string serial;
@@ -127,6 +157,23 @@ class PipeWireManager : public QObject {
         struct spa_hook listener;
     };
     QMap<uint32_t, NodeBinding *> node_bindings;
+    // Bindings of the device registry, to read the full props of output streams
+    QMap<uint32_t, NodeBinding *> stream_bindings;
+
+    //
+    // Reads the application key (application.name, else binary, else node name) and details from stream props.
+    //
+    static StreamInfo read_stream_info(const struct spa_dict *props);
+
+    //
+    // Returns true if the application filter excludes the key from virtualization.
+    //
+    bool is_app_excluded(const string &key) const;
+
+    //
+    // Emits streams_changed, call only on the PipeWire thread or with the loop locked.
+    //
+    void notify_streams();
 
     //
     // Parses the node name out of the default.audio.sink metadata value, e.g. {"name":"alsa_output..."}.
@@ -228,6 +275,17 @@ class PipeWireManager : public QObject {
     const struct pw_node_events node_events = {
         .version = PW_VERSION_NODE_EVENTS,
         .info = on_node_info,
+        .param = nullptr,
+    };
+
+    //
+    // Called with an output stream's info from the device registry; updates the stream list.
+    //
+    static void on_stream_info(void *data, const struct pw_node_info *info);
+
+    const struct pw_node_events stream_node_events = {
+        .version = PW_VERSION_NODE_EVENTS,
+        .info = on_stream_info,
         .param = nullptr,
     };
 };

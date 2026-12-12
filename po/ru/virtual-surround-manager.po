@@ -109,6 +109,52 @@ msgctxt "@item:valuesuffix volume in decibels"
 msgid "+%1 dB"
 msgstr "+%1 дБ"
 
+# === Applications page ===
+
+msgctxt "@title:window"
+msgid "Applications"
+msgstr "Приложения"
+
+msgctxt "@title:group"
+msgid "Mode"
+msgstr "Режим"
+
+msgctxt "@label:combobox"
+msgid "Virtualized applications"
+msgstr "Виртуализируемые приложения"
+
+msgctxt "@info:description"
+msgid "Applied instantly."
+msgstr "Применяется сразу."
+
+msgctxt "@option"
+msgid "All except disabled ones"
+msgstr "Все, кроме отключённых"
+
+msgctxt "@option"
+msgid "Only enabled ones"
+msgstr "Только включённые"
+
+msgctxt "@title:group"
+msgid "Running applications"
+msgstr "Запущенные приложения"
+
+msgctxt "@title:group"
+msgid "Rules for other applications"
+msgstr "Правила для других приложений"
+
+msgctxt "@info"
+msgid "Virtual surround is disabled. These rules apply once it is enabled on the main page."
+msgstr "Виртуальный объёмный звук отключён. Эти правила начнут действовать, как только он будет включён на главной странице."
+
+msgctxt "@info"
+msgid "Applications appear here while they play audio."
+msgstr "Приложения появляются здесь во время воспроизведения звука."
+
+msgctxt "@action:button"
+msgid "Remove"
+msgstr "Удалить"
+
 # === About page ===
 
 msgctxt "@title"
