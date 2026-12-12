@@ -550,6 +550,7 @@ void PipeWireManager::disable_routing() {
     node_bindings.clear();
 
     // Wait until WirePlumber has moved the streams away, removing the bridge sink while they are linked can stall them
+    const bool had_links = bridge_has_input_links();
     timespec deadline;
     pw_thread_loop_get_time(thread_loop, &deadline, 1000 * SPA_NSEC_PER_MSEC);
     while (bridge_has_input_links()) {
@@ -565,6 +566,10 @@ void PipeWireManager::disable_routing() {
     bridge_node_id = SPA_ID_INVALID;
 
     pw_thread_loop_unlock(thread_loop);
+
+    // WirePlumber updates its link state with a delay and pauses MPRIS players if it still sees them linked to a removed sink
+    if (had_links)
+        QThread::msleep(250);
 
     qDebug("Disabled routing");
 }
