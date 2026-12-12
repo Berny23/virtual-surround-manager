@@ -395,13 +395,15 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
 }
 
 void PipeWireManager::remove_virtual_surround_module() {
+    if (!module)
+        return;
+
+    // We need to wait a little bit or the audio just stops completely when destroying the module too fast
+    QThread::msleep(100);
+
     pw_thread_loop_lock(thread_loop);
-
-    if (module) {
-        pw_impl_module_destroy(module);
-        module = nullptr;
-    }
-
+    pw_impl_module_destroy(module);
+    module = nullptr;
     pw_thread_loop_unlock(thread_loop);
 
     qInfo("Removed virtual surround module");
@@ -532,8 +534,7 @@ PipeWireManager::PipeWireManager() {
 
 PipeWireManager::~PipeWireManager() {
     disable_routing();
-    // We need to wait a little bit or the audio just stops completely when destroying too fast
-    QThread::msleep(100);
+    remove_virtual_surround_module();
 
     // Clean up PipeWire stuff
     pw_thread_loop_stop(thread_loop);

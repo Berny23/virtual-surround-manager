@@ -51,7 +51,8 @@ FormCard.FormCardPage {
                 }
             ]
             Component.onCompleted: currentIndex = indexOfValue(frontendManager.startupUi)
-            onCurrentValueChanged: frontendManager.startupUi = currentValue
+            // Only on user selection, so loading the page doesn't write settings
+            onActivated: frontendManager.startupUi = currentValue
         }
     }
 
@@ -67,7 +68,8 @@ FormCard.FormCardPage {
             displayMode: FormCard.FormComboBoxDelegate.ComboBox
             model: ["7.1", "5.1"]
             Component.onCompleted: currentIndex = indexOfValue(frontendManager.channels)
-            onCurrentValueChanged: frontendManager.channels = currentValue
+            // Only on user selection, so loading the page doesn't rebuild the audio graph
+            onActivated: frontendManager.channels = currentValue
         }
     }
 }

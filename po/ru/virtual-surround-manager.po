@@ -122,8 +122,8 @@ msgstr "Произошла ошибка: %1"
 # === Info messages ===
 
 msgctxt "@message"
-msgid "<b>Adding more profiles</b><br>Just open the folder and place your WAV files there. You can find hundreds of these files in the <a href=\"https://airtable.com/appayGNkn3nSuXkaz/shruimhjdSakUPg2m/tbloLjoZKWJDnLtTc\">HRTF Database<a/>."
-msgstr "<b>Добавление дополнительных профилей</b><br>Просто откройте папку и поместите туда файлы WAV. Вы можете найти сотни таких файлов в <a href=\"https://airtable.com/appayGNkn3nSuXkaz/shruimhjdSakUPg2m/tbloLjoZKWJDnLtTc\">База данных HRTF<a/>."
+msgid "<b>Adding more profiles</b><br>Just open the folder and place your WAV files there. You can find hundreds of these files in the <a href=\"https://airtable.com/appayGNkn3nSuXkaz/shruimhjdSakUPg2m/tbloLjoZKWJDnLtTc\">HRTF Database</a>."
+msgstr "<b>Добавление дополнительных профилей</b><br>Просто откройте папку и поместите туда файлы WAV. Вы можете найти сотни таких файлов в <a href=\"https://airtable.com/appayGNkn3nSuXkaz/shruimhjdSakUPg2m/tbloLjoZKWJDnLtTc\">База данных HRTF</a>."
 
 msgctxt "@message"
 msgid "<b>Using with EasyEffects</b><br>Exclude applications in EasyEffects that use surround sound. Apply your effects on this program instead."

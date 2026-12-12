@@ -117,12 +117,6 @@ void TrayIcon::update_ui_state() {
 }
 
 void TrayIcon::update_profile_menu() {
-    if (m_called_update_profile_menu) {
-        // Prevent calling twice and causing multible checkmarks.
-        m_called_update_profile_menu = false;
-        return;
-    }
-
     if (!m_frontend_manager || !m_profile_menu) {
         qWarning() << "TrayIcon::update_profile_menu - missing manager or menu";
         return;
@@ -159,6 +153,15 @@ void TrayIcon::update_profile_menu() {
     }
 }
 
+void TrayIcon::update_profile_selection() {
+    if (!m_frontend_manager || !m_profile_action_group)
+        return;
+
+    const int current_index = m_frontend_manager->get_hrir_wav_file_name_index();
+    for (auto *action : m_profile_action_group->actions())
+        action->setChecked(action->data().toInt() == current_index);
+}
+
 void TrayIcon::on_profile_selected() {
     if (!m_frontend_manager) {
         return;
@@ -170,12 +173,5 @@ void TrayIcon::on_profile_selected() {
         return;
     }
 
-    m_called_update_profile_menu = true;
-
-    const int index = action->data().toInt();
-    m_frontend_manager->set_hrir_wav_file_name_index(index);
-
-    for (auto *a : m_profile_menu->actions()) {
-        a->setChecked(a == action);
-    }
+    m_frontend_manager->set_hrir_wav_file_name_index(action->data().toInt());
 }

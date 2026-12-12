@@ -51,26 +51,31 @@ QString FrontendManager::get_channels() const {
     return m_channels;
 }
 
-void FrontendManager::set_channels(const QString &value) {
-    m_channels = value;
-
-    // First, disable routing to prevent disruption of playing audio if the virtual surround sound is enabled
-    if (m_virtual_surround_enabled)
-        m_pipewire_manager->disable_routing();
-
-    // We need to wait a little bit or the audio just stops completely when destroying the module too fast
-    QThread::msleep(100);
+void FrontendManager::apply_virtual_surround() {
+    // Disable routing first to prevent disruption of playing audio
+    m_pipewire_manager->disable_routing();
     m_pipewire_manager->remove_virtual_surround_module();
 
-    QString path = m_hrir_wav_file_paths.value(m_hrir_wav_file_name_index);
-    if (!does_hrir_wav_file_exist(path))
+    if (!m_virtual_surround_enabled)
         return;
 
-    m_pipewire_manager->create_virtual_surround_module(path.toStdString(), m_channels.toStdString());
-
-    // At last, enable routing again if the virtual surround sound is enabled
-    if (m_virtual_surround_enabled)
+    const QString path = m_hrir_wav_file_paths.value(m_hrir_wav_file_name_index);
+    if (does_hrir_wav_file_exist(path) && m_pipewire_manager->create_virtual_surround_module(path.toStdString(), m_channels.toStdString())) {
         m_pipewire_manager->enable_routing();
+        return;
+    }
+
+    // Turn off on error, so the UI shows the actual state
+    m_virtual_surround_enabled = false;
+    Q_EMIT virtual_surround_enabled_changed();
+}
+
+void FrontendManager::set_channels(const QString &value) {
+    if (m_channels == value || (value != QStringLiteral("5.1") && value != QStringLiteral("7.1")))
+        return;
+    m_channels = value;
+
+    apply_virtual_surround();
 
     // Write to config file
     m_config_settings.writeEntry("channels", m_channels);
@@ -88,17 +93,11 @@ void FrontendManager::set_virtual_surround_enabled(bool value) {
         return;
     m_virtual_surround_enabled = value;
 
-    if (m_virtual_surround_enabled) {
-        QString path = m_hrir_wav_file_paths.value(m_hrir_wav_file_name_index);
-        if (!does_hrir_wav_file_exist(path))
-            return;
-        if (m_pipewire_manager->create_virtual_surround_module(path.toStdString(), m_channels.toStdString()))
-            m_pipewire_manager->enable_routing();
-    } else {
-        m_pipewire_manager->disable_routing();
-    }
+    apply_virtual_surround();
 
-    Q_EMIT virtual_surround_enabled_changed();
+    // On error, apply_virtual_surround() has already turned it off and notified
+    if (m_virtual_surround_enabled == value)
+        Q_EMIT virtual_surround_enabled_changed();
 }
 
 QString FrontendManager::get_error_message() const {
@@ -119,7 +118,7 @@ int FrontendManager::get_hrir_wav_file_name_index() const {
 }
 
 void FrontendManager::set_hrir_wav_file_name_index(int index) {
-    qDebug("set_hrir_wav_file_name_index: %u", index);
+    qDebug("set_hrir_wav_file_name_index: %d", index);
 
     // Check if the index is valid
     if (index < 0 || index >= m_hrir_wav_file_names.size())
@@ -129,23 +128,7 @@ void FrontendManager::set_hrir_wav_file_name_index(int index) {
 
     m_hrir_wav_file_name_index = index;
 
-    // First, disable routing to prevent disruption of playing audio if the virtual surround sound is enabled
-    if (m_virtual_surround_enabled)
-        m_pipewire_manager->disable_routing();
-
-    // We need to wait a little bit or the audio just stops completely when destroying the module too fast
-    QThread::msleep(100);
-    m_pipewire_manager->remove_virtual_surround_module();
-
-    QString path = m_hrir_wav_file_paths.value(m_hrir_wav_file_name_index);
-    if (!does_hrir_wav_file_exist(path))
-        return;
-
-    m_pipewire_manager->create_virtual_surround_module(path.toStdString(), m_channels.toStdString());
-
-    // At last, enable routing again if the virtual surround sound is enabled
-    if (m_virtual_surround_enabled)
-        m_pipewire_manager->enable_routing();
+    apply_virtual_surround();
 
     // Write to config file
     m_config_settings.writeEntry("hrir_wav_file_path", m_hrir_wav_file_paths.value(m_hrir_wav_file_name_index));
@@ -222,20 +205,15 @@ void FrontendManager::load_hrir_wav_files() {
     m_hrir_wav_file_names = names;
     m_hrir_wav_file_paths = paths;
 
-    Q_EMIT hrir_wav_file_names_changed();
+    // Keep the previous selection if it still exists, otherwise select the first file
+    m_hrir_wav_file_name_index = std::max(0, static_cast<int>(m_hrir_wav_file_paths.indexOf(old_path)));
 
-    // Try to restore the old file selection if it still exists
-    if (!old_path.isEmpty()) {
-        const int new_index = m_hrir_wav_file_paths.indexOf(old_path);
-        if (new_index >= 0 && new_index != m_hrir_wav_file_name_index) {
-            m_hrir_wav_file_name_index = new_index;
-            Q_EMIT hrir_wav_file_name_index_changed();
-            qDebug("Restored previous file selection");
-        }
-    } else {
-        // Set to first entry if no selection has been made
-        m_hrir_wav_file_name_index = 0;
-    }
+    Q_EMIT hrir_wav_file_names_changed();
+    Q_EMIT hrir_wav_file_name_index_changed();
+
+    // The previously selected file is gone, so switch to the new selection
+    if (m_virtual_surround_enabled && m_hrir_wav_file_paths.value(m_hrir_wav_file_name_index) != old_path)
+        apply_virtual_surround();
 }
 
 void FrontendManager::open_hrir_wav_folder() {
@@ -254,6 +232,8 @@ QString FrontendManager::get_startup_ui() const {
 }
 
 void FrontendManager::set_startup_ui(const QString &value) {
+    if (m_startup_ui == value)
+        return;
     m_startup_ui = value;
 
     // Write to config file

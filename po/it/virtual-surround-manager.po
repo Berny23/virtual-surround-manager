@@ -122,8 +122,8 @@ msgstr "Si è verificato un errore: %1"
 # === Info messages ===
 
 msgctxt "@message"
-msgid "<b>Adding more profiles</b><br>Just open the folder and place your WAV files there. You can find hundreds of these files in the <a href=\"https://airtable.com/appayGNkn3nSuXkaz/shruimhjdSakUPg2m/tbloLjoZKWJDnLtTc\">HRTF Database<a/>."
-msgstr "<b>Aggiungere altri profili</b><br>Basta aprire la cartella e inserire qui i file WAV. Puoi trovare centinaia di questi file nel <a href=\"https://airtable.com/appayGNkn3nSuXkaz/shruimhjdSakUPg2m/tbloLjoZKWJDnLtTc\">Database HRTF<a/>."
+msgid "<b>Adding more profiles</b><br>Just open the folder and place your WAV files there. You can find hundreds of these files in the <a href=\"https://airtable.com/appayGNkn3nSuXkaz/shruimhjdSakUPg2m/tbloLjoZKWJDnLtTc\">HRTF Database</a>."
+msgstr "<b>Aggiungere altri profili</b><br>Basta aprire la cartella e inserire qui i file WAV. Puoi trovare centinaia di questi file nel <a href=\"https://airtable.com/appayGNkn3nSuXkaz/shruimhjdSakUPg2m/tbloLjoZKWJDnLtTc\">Database HRTF</a>."
 
 msgctxt "@message"
 msgid "<b>Using with EasyEffects</b><br>Exclude applications in EasyEffects that use surround sound. Apply your effects on this program instead."

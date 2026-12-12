@@ -100,4 +100,8 @@ class FrontendManager : public QObject {
     QString hrir_wav_subpath = QStringLiteral("/hrir_wav");
 
     bool does_hrir_wav_file_exist(const QString &file_path);
+
+    // Recreates the module with the selected profile and channels while enabled, removes it otherwise.
+    // Turns virtual surround off if that fails.
+    void apply_virtual_surround();
 };

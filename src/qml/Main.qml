@@ -64,7 +64,11 @@ Kirigami.ApplicationWindow {
                 checkable: true
                 checked: frontendManager.virtualSurroundEnabled
                 enabled: frontendManager.hrirWavFileNames.length > 0
-                onToggled: frontendManager.virtualSurroundEnabled = checked
+                onToggled: {
+                    frontendManager.virtualSurroundEnabled = checked;
+                    // Clicking overrides the binding, restore it to show the actual state (e.g. after an error)
+                    checked = Qt.binding(() => frontendManager.virtualSurroundEnabled);
+                }
                 displayComponent: Controls.Switch {
                     action: toggleVirtualSurroundAction
                 }
@@ -118,15 +122,21 @@ Kirigami.ApplicationWindow {
                         // Set once, because a binding causes a loop through the indicator's size.
                         Component.onCompleted: leftInset = leftPadding / 2
                         text: modelData
+                        // Selection is handled by the binding, not by sibling radio buttons
+                        autoExclusive: false
                         checked: index == frontendManager.hrirWavFileNameIndex
-                        onClicked: frontendManager.hrirWavFileNameIndex = index
+                        onClicked: {
+                            frontendManager.hrirWavFileNameIndex = index;
+                            // Clicking overrides the binding, restore it
+                            checked = Qt.binding(() => index == frontendManager.hrirWavFileNameIndex);
+                        }
                     }
                 }
             }
 
             Kirigami.InlineMessage {
                 Layout.fillWidth: true
-                text: i18nc("@message", "<b>Adding more profiles</b><br>Just open the folder and place your WAV files there. You can find hundreds of these files in the <a href=\"https://airtable.com/appayGNkn3nSuXkaz/shruimhjdSakUPg2m/tbloLjoZKWJDnLtTc\">HRTF Database<a/>.")
+                text: i18nc("@message", "<b>Adding more profiles</b><br>Just open the folder and place your WAV files there. You can find hundreds of these files in the <a href=\"https://airtable.com/appayGNkn3nSuXkaz/shruimhjdSakUPg2m/tbloLjoZKWJDnLtTc\">HRTF Database</a>.")
                 onLinkActivated: function (link) {
                     Qt.openUrlExternally(link);
                 }
