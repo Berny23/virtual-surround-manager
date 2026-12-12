@@ -35,13 +35,13 @@ class PipeWireManager : public QObject {
     ~PipeWireManager();
 
     //
-    // Creates a new virtual surround module. Does nothing if a module already exists.
-    // Call this before enable_routing().
+    // Creates the bridge sink and the effect graph, or replaces only the effect graph if the bridge exists.
+    // Changing channels recreates both. Call this before enable_routing().
     //
     bool create_virtual_surround_module(const string &hrir_wav_path, const string &channels);
 
     //
-    // Removes the virtual surround module.
+    // Removes the effect graph and the bridge sink.
     //
     void remove_virtual_surround_module();
 
@@ -68,6 +68,7 @@ class PipeWireManager : public QObject {
     struct spa_hook core_listener;
 
     const char *capture_node_name = "effect_input.virtual-surround-manager";
+    const char *effect_capture_node_name = "effect_capture.virtual-surround-manager";
     const char *playback_node_name = "effect_output.virtual-surround-manager";
     // Thanks to EasyEffects for the list
     constexpr static auto ignored_node_names = std::to_array<std::string_view>({"libcanberra", "org.gnome.VolumeControl", "GNOME Shell", "Mutter", "gsd-media-keys"});
@@ -76,11 +77,20 @@ class PipeWireManager : public QObject {
     QSet<uint32_t> routed_node_ids;
     QSet<uint32_t> decided_streams;
     uint32_t playback_node_id = SPA_ID_INVALID;
+    // Effect graph, rebuilt on every change
     pw_impl_module *module = nullptr;
+    // Stable sink that apps play into, so rebuilding the effect graph does not move their streams
+    pw_proxy *bridge = nullptr;
+    string bridge_channels;
 
     string default_sink_name;
 
     QMap<uint32_t, string> metadata_targets;
+    // Target from each stream's own props, needed to re-decide when a metadata target is removed
+    QMap<uint32_t, string> props_targets;
+    // Input node of every link, to see if streams are still linked to the bridge sink
+    QMap<uint32_t, uint32_t> link_input_nodes;
+    uint32_t bridge_node_id = SPA_ID_INVALID;
 
     struct SinkInfo {
         string node_name;
@@ -100,6 +110,11 @@ class PipeWireManager : public QObject {
     // Parses the node name out of the default.audio.sink metadata value, e.g. {"name":"alsa_output..."}.
     //
     static string parse_default_sink_name(const char *value);
+
+    //
+    // Returns true if any stream is still linked to the bridge sink.
+    //
+    bool bridge_has_input_links() const;
 
     //
     // Removes a node binding's listener and destroys its proxy.

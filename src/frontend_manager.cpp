@@ -52,18 +52,21 @@ QString FrontendManager::get_channels() const {
 }
 
 void FrontendManager::apply_virtual_surround() {
+    if (m_virtual_surround_enabled) {
+        // Streams stay on the bridge sink while the effect graph is replaced
+        const QString path = m_hrir_wav_file_paths.value(m_hrir_wav_file_name_index);
+        if (does_hrir_wav_file_exist(path) && m_pipewire_manager->create_virtual_surround_module(path.toStdString(), m_channels.toStdString())) {
+            m_pipewire_manager->enable_routing();
+            return;
+        }
+    }
+
     // Disable routing first to prevent disruption of playing audio
     m_pipewire_manager->disable_routing();
     m_pipewire_manager->remove_virtual_surround_module();
 
     if (!m_virtual_surround_enabled)
         return;
-
-    const QString path = m_hrir_wav_file_paths.value(m_hrir_wav_file_name_index);
-    if (does_hrir_wav_file_exist(path) && m_pipewire_manager->create_virtual_surround_module(path.toStdString(), m_channels.toStdString())) {
-        m_pipewire_manager->enable_routing();
-        return;
-    }
 
     // Turn off on error, so the UI shows the actual state
     m_virtual_surround_enabled = false;

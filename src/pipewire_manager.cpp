@@ -48,7 +48,7 @@ bool PipeWireManager::stream_follows_default(uint32_t id, const string &props_ta
 }
 
 void PipeWireManager::decide_stream(uint32_t id, const string &props_target) {
-    if (!metadata || decided_streams.contains(id))
+    if (!metadata || !is_registry_listener_added || decided_streams.contains(id))
         return;
 
     decided_streams.insert(id);
@@ -73,6 +73,7 @@ void PipeWireManager::on_node_info(void *data, const struct pw_node_info *info) 
     if (!target)
         target = spa_dict_lookup(info->props, "target.node");
     const string props_target = (target && strlen(target) > 0) ? target : "";
+    manager->props_targets[binding->id] = props_target;
     manager->decide_stream(binding->id, props_target);
 }
 
@@ -117,6 +118,12 @@ int PipeWireManager::on_metadata_property(void *data,
         // Only react to a full removal, re-asserting on "-1" could start a write battle with WirePlumber.
         pw_metadata_set_property(manager->metadata, subject, PW_KEY_TARGET_OBJECT, "Spa:String:JSON", manager->capture_node_name);
         qDebug("on_metadata_property: Node %u re-routed to sink '%s'", subject, manager->capture_node_name);
+    } else if (value == nullptr && manager->decided_streams.contains(subject) && !manager->routed_node_ids.contains(subject) &&
+               manager->stream_follows_default(subject, manager->props_targets.value(subject))) {
+        // Another app (e.g. EasyEffects) released the stream, so it follows the default device again
+        pw_metadata_set_property(manager->metadata, subject, PW_KEY_TARGET_OBJECT, "Spa:String:JSON", manager->capture_node_name);
+        manager->routed_node_ids.insert(subject);
+        qDebug("on_metadata_property: Node %u released by another app, routed to sink '%s'", subject, manager->capture_node_name);
     } else if (!no_target && manager->routed_node_ids.contains(subject)) {
         // The stream was explicitly moved to another device, so it is no longer ours
         manager->routed_node_ids.remove(subject);
@@ -154,6 +161,14 @@ void PipeWireManager::registry_event_global(void *data,
         }
     }
 
+    // Track links to know when streams have left the bridge sink
+    if (strcmp(type, PW_TYPE_INTERFACE_Link) == 0) {
+        const char *input_node = spa_dict_lookup(props, PW_KEY_LINK_INPUT_NODE);
+        if (input_node)
+            manager->link_input_nodes[id] = static_cast<uint32_t>(atoi(input_node));
+        return;
+    }
+
     // Check if object is a node
     if (strcmp(type, PW_TYPE_INTERFACE_Node) != 0)
         return;
@@ -172,7 +187,9 @@ void PipeWireManager::registry_event_global(void *data,
 
     // Track output sinks to resolve stream targets to a device
     if (strcmp(node_media_class, "Audio/Sink") == 0 || strcmp(node_media_class, "Audio/Duplex") == 0) {
-        if (node_name && strcmp(node_name, manager->capture_node_name) != 0) {
+        if (node_name && strcmp(node_name, manager->capture_node_name) == 0) {
+            manager->bridge_node_id = id;
+        } else if (node_name) {
             const char *serial = spa_dict_lookup(props, PW_KEY_OBJECT_SERIAL);
             manager->sinks[id] = SinkInfo{node_name, serial ? serial : ""};
         }
@@ -189,7 +206,7 @@ void PipeWireManager::registry_event_global(void *data,
         return;
     }
 
-    if (manager->node_bindings.contains(id))
+    if (!manager->is_registry_listener_added || manager->node_bindings.contains(id))
         return;
 
     // Bind the node to read target.object, which the registry global does not include
@@ -214,6 +231,11 @@ void PipeWireManager::registry_event_global_remove(void *data, uint32_t id) {
     manager->metadata_targets.remove(id);
     manager->routed_node_ids.remove(id);
     manager->decided_streams.remove(id);
+    manager->props_targets.remove(id);
+    if (id == manager->bridge_node_id)
+        manager->bridge_node_id = SPA_ID_INVALID;
+    if (manager->link_input_nodes.remove(id))
+        pw_thread_loop_signal(manager->thread_loop, false);
 
     auto binding = manager->node_bindings.find(id);
     if (binding != manager->node_bindings.end()) {
@@ -323,10 +345,6 @@ string build_filter_graph(const string &hrir_wav_path, std::span<const std::stri
 } // namespace
 
 bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path, const string &channels) {
-    if (module) {
-        qInfo("create_virtual_surround_module: Virtual surround module already exists");
-        return true;
-    }
     if (hrir_wav_path.empty()) {
         qWarning("create_virtual_surround_module: No HRIR file provided");
         return false;
@@ -356,6 +374,12 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
         return false;
     }
 
+    // Apps must see the new channel layout, so the bridge sink has to be recreated
+    if (bridge && bridge_channels != channels) {
+        disable_routing();
+        remove_virtual_surround_module();
+    }
+
     qInfo("create_virtual_surround_module: Creating module with %s channels and %u-channel WAV file '%s'", channels.c_str(), wav_channels, hrir_wav_path.c_str());
 
     string sink_positions;
@@ -366,13 +390,45 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
     args += "node.description = \"Virtual Surround Manager\"\n";
     args += "media.name = \"Virtual Surround Manager\"\n";
     args += "filter.graph = " + build_filter_graph(hrir_wav_path, positions, *layout) + "\n";
-    // Capture node is the virtual sink that applications play to
-    args += "capture.props = { node.name = " + string(capture_node_name) + " media.class = \"Audio/Sink\" audio.channels = " + std::to_string(positions.size()) + " audio.position = [ " + sink_positions + "] }\n";
+    // Capture node records the bridge sink's monitor, never anything else
+    args += "capture.props = { node.name = " + string(effect_capture_node_name) + " stream.capture.sink = true target.object = " + string(capture_node_name) + " node.dont-fallback = true node.passive = true audio.channels = " + std::to_string(positions.size()) + " audio.position = [ " + sink_positions + "] }\n";
     // Playback node sends the stereo result to the default device
     args += "playback.props = { node.name = " + string(playback_node_name) + " node.passive = true audio.channels = 2 audio.position = [ FL FR ] }\n";
     args += "}";
 
     pw_thread_loop_lock(thread_loop);
+
+    // Only the effect graph is replaced, streams stay linked to the bridge sink
+    if (module) {
+        pw_impl_module_destroy(module);
+        module = nullptr;
+    }
+
+    if (!bridge) {
+        string bridge_positions;
+        for (const std::string_view position : positions)
+            bridge_positions += (bridge_positions.empty() ? "" : ",") + string(position);
+
+        pw_properties *props = pw_properties_new(
+            PW_KEY_FACTORY_NAME, "support.null-audio-sink",
+            PW_KEY_NODE_NAME, capture_node_name,
+            PW_KEY_NODE_DESCRIPTION, "Virtual Surround Manager",
+            PW_KEY_MEDIA_CLASS, "Audio/Sink",
+            "audio.position", bridge_positions.c_str(),
+            "monitor.channel-volumes", "true",
+            nullptr);
+        pw_properties_setf(props, PW_KEY_AUDIO_CHANNELS, "%zu", positions.size());
+
+        bridge = static_cast<pw_proxy *>(pw_core_create_object(core, "adapter", PW_TYPE_INTERFACE_Node, PW_VERSION_NODE, &props->dict, 0));
+        pw_properties_free(props);
+        if (!bridge) {
+            pw_thread_loop_unlock(thread_loop);
+            qWarning("create_virtual_surround_module: Failed to create bridge sink");
+            Q_EMIT error_occured(QStringLiteral("Error creating virtual surround device."));
+            return false;
+        }
+        bridge_channels = channels;
+    }
 
     // Actually load the module
     module = pw_context_load_module(
@@ -395,15 +451,20 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
 }
 
 void PipeWireManager::remove_virtual_surround_module() {
-    if (!module)
+    if (!module && !bridge)
         return;
 
-    // We need to wait a little bit or the audio just stops completely when destroying the module too fast
-    QThread::msleep(100);
-
     pw_thread_loop_lock(thread_loop);
-    pw_impl_module_destroy(module);
-    module = nullptr;
+    if (module) {
+        pw_impl_module_destroy(module);
+        module = nullptr;
+    }
+    if (bridge) {
+        pw_core_destroy(core, bridge);
+        pw_proxy_destroy(bridge);
+        bridge = nullptr;
+        bridge_channels.clear();
+    }
     pw_thread_loop_unlock(thread_loop);
 
     qInfo("Removed virtual surround module");
@@ -432,6 +493,15 @@ void PipeWireManager::enable_routing() {
     qInfo("Enabled routing");
 }
 
+bool PipeWireManager::bridge_has_input_links() const {
+    if (bridge_node_id == SPA_ID_INVALID)
+        return false;
+    for (const uint32_t input_node : link_input_nodes)
+        if (input_node == bridge_node_id)
+            return true;
+    return false;
+}
+
 void PipeWireManager::disable_routing() {
     // Do nothing if registry listener does not exist
     if (!is_registry_listener_added)
@@ -439,32 +509,41 @@ void PipeWireManager::disable_routing() {
 
     pw_thread_loop_lock(thread_loop);
 
-    spa_hook_remove(&registry_listener);
+    // Stop routing decisions first, so our own target removals are not answered by re-routing
+    is_registry_listener_added = false;
 
     // Iterate over all nodes with our node name set as target.object, then disconnect them from the filter chain
     for (uint32_t id : routed_node_ids) {
-        qDebug("disable_routing: clearing target.object for node %u", id);
         if (metadata) {
             // Remove the target object property from the node
-            int ret = pw_metadata_set_property(metadata, id, PW_KEY_TARGET_OBJECT, "Spa:String:JSON", nullptr);
-            qDebug("disable_routing: pw_metadata_set_property returned %d for node %u", ret, id);
-
-            qDebug("Removed target.object property from node with ID %u", id);
-        } else {
-            qDebug("disable_routing: metadata is nullptr, skipping node %u", id);
+            pw_metadata_set_property(metadata, id, PW_KEY_TARGET_OBJECT, "Spa:String:JSON", nullptr);
+            qDebug("disable_routing: Removed target.object property from node with ID %u", id);
         }
     }
 
     routed_node_ids.clear();
+    decided_streams.clear();
+    metadata_targets.clear();
+    props_targets.clear();
 
     for (auto it = node_bindings.begin(); it != node_bindings.end(); ++it)
         destroy_binding(it.value());
     node_bindings.clear();
-    metadata_targets.clear();
-    sinks.clear();
-    decided_streams.clear();
 
-    is_registry_listener_added = false;
+    // Wait until WirePlumber has moved the streams away, removing the bridge sink while they are linked can stall them
+    timespec deadline;
+    pw_thread_loop_get_time(thread_loop, &deadline, 1000 * SPA_NSEC_PER_MSEC);
+    while (bridge_has_input_links()) {
+        if (pw_thread_loop_timed_wait_full(thread_loop, &deadline) != 0) {
+            qWarning("disable_routing: Streams did not leave the virtual sink in time");
+            break;
+        }
+    }
+
+    spa_hook_remove(&registry_listener);
+    sinks.clear();
+    link_input_nodes.clear();
+    bridge_node_id = SPA_ID_INVALID;
 
     pw_thread_loop_unlock(thread_loop);
 
