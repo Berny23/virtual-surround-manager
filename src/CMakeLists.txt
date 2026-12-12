@@ -30,6 +30,8 @@ target_link_libraries(virtual-surround-manager
     KF6::ConfigCore
 )
 
+target_compile_definitions(virtual-surround-manager PRIVATE APP_VERSION="${PROJECT_VERSION}")
+
 # PipeWire libraries (imported target marks its headers as system headers, hiding their warnings)
 target_link_libraries(virtual-surround-manager PRIVATE PkgConfig::PIPEWIRE)
 

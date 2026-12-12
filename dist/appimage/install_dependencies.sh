@@ -12,8 +12,10 @@ pacman -Syu --noconfirm \
 	cmake \
 	patchelf \
 	kirigami \
+	kirigami-addons \
 	ki18n \
 	kcoreaddons \
+	kconfig \
 	breeze \
 	kiconthemes \
 	qt6-base \

@@ -78,7 +78,7 @@ int main(int argc, char *argv[]) {
     // Credits
     KAboutData aboutData(QStringLiteral("virtual-surround-manager"),
                          i18nc("@title", "Virtual Surround"),
-                         QStringLiteral("1.3"),
+                         QStringLiteral(APP_VERSION),
                          i18nc("@subtitle", "3D sound for headphones"),
                          KAboutLicense::MIT,
                          QStringLiteral("© 2026, Berny23"));

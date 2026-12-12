@@ -9,6 +9,9 @@ on:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: "${{ matrix.name }} (${{ matrix.arch }})"
@@ -26,16 +29,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.2
-        with:
-          fetch-tags: true
-          fetch-depth: 0
+      - name: Set version
+        # Tag name for releases, short commit hash for manual runs
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="$GITHUB_REF_NAME"; else v="$(echo "$GITHUB_SHA" | cut -c1-7)"; fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
       - name: Install Dependencies
         run: /bin/sh ./dist/appimage/install_dependencies.sh
       - name: Build AppImage
-        env:
-          VERSION: ${{ github.ref_name }}
         run: /bin/sh ./dist/appimage/build_virtual_surround_manager.sh
       - uses: actions/upload-artifact@v7
         with:
-          name: AppImage-${{ github.ref_name }}-${{ matrix.arch }}
+          name: AppImage-${{ env.VERSION }}-${{ matrix.arch }}
           path: ./build_appimage

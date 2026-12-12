@@ -8,7 +8,13 @@ set(APPLICATION_NAME "Virtual Surround")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Default to Release (ECM would pick Debug for git checkouts)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
 option(IS_FLATPAK "Some things need to be handled differently in C++ if running in a Flatpak" OFF)
+option(IS_APPIMAGE "Some things need to be handled differently in C++ if running in an AppImage" OFF)
 
 # Kirigami dependencies
 find_package(ECM 6.0.0 REQUIRED NO_MODULE)
@@ -39,6 +45,7 @@ find_package(KF6 6.8 REQUIRED COMPONENTS
 )
 
 ecm_find_qmlmodule(org.kde.kirigami REQUIRED)
+ecm_find_qmlmodule(org.kde.kirigamiaddons.formcard REQUIRED)
 
 find_package(PkgConfig REQUIRED)
 

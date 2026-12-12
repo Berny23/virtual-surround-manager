@@ -4,7 +4,7 @@
 
 ### Dependencies for building the native package or AppImage
 
-Arch Linux: `sudo pacman -S git ninja libpipewire base-devel extra-cmake-modules cmake kirigami ki18n kcoreaddons breeze kiconthemes qt6-base qt6-declarative qqc2-desktop-style`
+Arch Linux: `sudo pacman -S git ninja libpipewire base-devel extra-cmake-modules cmake kirigami kirigami-addons ki18n kcoreaddons kconfig breeze kiconthemes qt6-base qt6-declarative qqc2-desktop-style`
 
 For other distributions, just look up how the packages are called in your distro: https://pkgs.org
 
@@ -12,17 +12,17 @@ For other distributions, just look up how the packages are called in your distro
 
 1. Clone repository: `git clone https://github.com/Berny23/virtual-surround-manager.git`
 2. Change directory: `cd virtual-surround-manager`
-3. Prepare Build directory: `cmake -B build -G Ninja`
-4. Build the project: `cmake --build build --config Release`
-5. Install the project: `sudo cmake --install build --config Release`
+3. Prepare Build directory: `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`
+4. Build the project: `cmake --build build`
+5. Install the project: `sudo cmake --install build`
 
 ### Native (for developers)
 
 1. Clone repository: `git clone https://github.com/Berny23/virtual-surround-manager.git`
 2. Change directory: `cd virtual-surround-manager`
-3. Prepare Build directory and set local install path: `cmake -B build -G Ninja --install-prefix ~/.local`
-4. Build the project: `cmake --build build --config Debug`
-5. Install the project: `cmake --install build --config Debug`
+3. Prepare Build directory and set local install path: `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug --install-prefix ~/.local`
+4. Build the project: `cmake --build build`
+5. Install the project: `cmake --install build`
 
 ## Flatpak
 

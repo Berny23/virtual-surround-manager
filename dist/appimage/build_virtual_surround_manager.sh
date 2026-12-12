@@ -18,9 +18,9 @@ export DEBLOAT_LOCALE=1
 echo "Building Application"
 echo "---------------------------------------------------------------"
 
-cmake -B build -G Ninja -DIS_APPIMAGE=1 --install-prefix $(pwd)/build_install
-cmake --build build --config Release
-cmake --install build --config Release
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DIS_APPIMAGE=1 --install-prefix "$(pwd)/build_install"
+cmake --build build
+cmake --install build
 
 echo "Bundling AppImage..."
 echo "---------------------------------------------------------------"

@@ -58,10 +58,10 @@
   </screenshots>
 
   <description>
-    <p>Just open the settings of your favorite game or media player and select real 7.1 or 5.1 audio output. Do not use any additional in-game virtualization setting (like a “headphone” or "3D audio" profile).</p>
+    <p>Just open the settings of your favorite game or media player and select real 7.1 or 5.1 audio output. Do not use any additional in-game virtualization setting (like a "headphone" or "3D audio" profile).</p>
     <p>Features:</p>
     <ul>
-      <li>Enable/Disable seemlessly, <em>without</em> changing your default device, writing config files or restarting the audio service</li>
+      <li>Enable/Disable seamlessly, <em>without</em> changing your default device, writing config files or restarting the audio service</li>
       <li>Drop in your own <em>HRIR WAV files</em> as virtualization presets, same as <em>HeSuVi</em> on Windows</li>
       <li>Run it in the background with a <em>system tray icon</em> (enable it in the app's settings)</li>
       <li>Compatible with <em>EasyEffects</em> and most similar apps</li>
