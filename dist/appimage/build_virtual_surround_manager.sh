@@ -28,7 +28,12 @@ echo "Bundling AppImage..."
 echo "---------------------------------------------------------------"
 wget --retry-connrefused --tries=30 "$SHARUN" -O ./quick-sharun.sh
 chmod +x ./quick-sharun.sh
-./quick-sharun.sh ./build_install/bin/virtual-surround-manager
+# The filter-chain module runs inside the app and needs its graph plugins and the mixer, quick-sharun only bundles client modules
+./quick-sharun.sh ./build_install/bin/virtual-surround-manager \
+	/usr/lib/pipewire-0.3/libpipewire-module-filter-chain.so \
+	/usr/lib/spa-0.2/audiomixer/libspa-audiomixer.so \
+	/usr/lib/spa-0.2/filter-graph/libspa-filter-graph.so \
+	/usr/lib/spa-0.2/filter-graph/libspa-filter-graph-plugin-builtin.so
 
 # Copy files that are not auto-detected
 cp -r ./build_install/share/virtual-surround-manager ./AppDir/share/
