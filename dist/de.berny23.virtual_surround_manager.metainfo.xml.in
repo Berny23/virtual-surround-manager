@@ -41,19 +41,19 @@
   <screenshots>
     <screenshot type="default">
       <caption>Main window</caption>
-      <image>https://raw.githubusercontent.com/Berny23/virtual-surround-manager/refs/tags/v1.3.1/dist/flatpak/screenshots/main-window.webp</image>
+      <image>https://raw.githubusercontent.com/Berny23/virtual-surround-manager/refs/tags/v1.4.0/dist/flatpak/screenshots/main-window.webp</image>
     </screenshot>
     <screenshot>
       <caption>Main window (dark mode)</caption>
-      <image>https://raw.githubusercontent.com/Berny23/virtual-surround-manager/refs/tags/v1.3.1/dist/flatpak/screenshots/main-window-dark.webp</image>
+      <image>https://raw.githubusercontent.com/Berny23/virtual-surround-manager/refs/tags/v1.4.0/dist/flatpak/screenshots/main-window-dark.webp</image>
     </screenshot>
     <screenshot>
       <caption>Settings page</caption>
-      <image>https://raw.githubusercontent.com/Berny23/virtual-surround-manager/refs/tags/v1.3.1/dist/flatpak/screenshots/settings-page.webp</image>
+      <image>https://raw.githubusercontent.com/Berny23/virtual-surround-manager/refs/tags/v1.4.0/dist/flatpak/screenshots/settings-page.webp</image>
     </screenshot>
     <screenshot>
       <caption>About page</caption>
-      <image>https://raw.githubusercontent.com/Berny23/virtual-surround-manager/refs/tags/v1.3.1/dist/flatpak/screenshots/about-page.webp</image>
+      <image>https://raw.githubusercontent.com/Berny23/virtual-surround-manager/refs/tags/v1.4.0/dist/flatpak/screenshots/about-page.webp</image>
     </screenshot>
   </screenshots>
 
@@ -70,6 +70,23 @@
   </description>
 
   <releases>
+    <release version="1.4.0" date="2026-12-12">
+      <description>
+        <ul>
+          <li>Choose which applications get virtual surround sound (block or allow list)</li>
+          <li>Choose the output device instead of always using the default device</li>
+          <li>Optional volume boost</li>
+          <li>Readable names for the bundled profiles, and custom names for your own profiles via a text file next to the WAV file</li>
+          <li>Fixed wrong channel mapping for HeSuVi files, especially in 5.1 mode, and added support for 7-channel files</li>
+          <li>Reduced playback interruption on profile switching, also media players no longer pause when toggling virtual surround</li>
+          <li>Applications toggled in EasyEffects are routed correctly</li>
+          <li>The tray icon setting now applies without restarting</li>
+          <li>Settings and applications are now accessible from the tray menu, there are also icons now :)</li>
+          <li>Added Simplified Chinese translation</li>
+          <li>Many smaller fixes</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.3.1" date="2026-07-13">
       <description>
         <ul>

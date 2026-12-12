@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(virtual-surround-manager VERSION 1.3.1 LANGUAGES CXX)
+project(virtual-surround-manager VERSION 1.4.0 LANGUAGES CXX)
 
 # Base name of the files in dist/ and the icon; APPLICATION_ID can differ (e.g. for the Devel Flatpak)
 set(BASE_APPLICATION_ID "de.berny23.virtual_surround_manager")
