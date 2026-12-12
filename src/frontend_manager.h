@@ -5,6 +5,7 @@
 #include <KConfigGroup>
 #include <QDesktopServices>
 #include <QObject>
+#include <QVariantList>
 #include <qcontainerfwd.h>
 #include <qdebug.h>
 #include <qdir.h>
@@ -36,6 +37,13 @@ class FrontendManager : public QObject {
     Q_PROPERTY(QStringList hrirWavFileDescriptions READ get_hrir_wav_file_descriptions NOTIFY hrir_wav_file_names_changed)
     // The user-selected index of the HRIR WAV file list
     Q_PROPERTY(int hrirWavFileNameIndex READ get_hrir_wav_file_name_index WRITE set_hrir_wav_file_name_index NOTIFY hrir_wav_file_name_index_changed)
+
+    // Node name of the sink the virtual surround output plays to, empty for the default device
+    Q_PROPERTY(QString outputDevice READ get_output_device WRITE set_output_device NOTIFY output_device_changed)
+    // Selectable output devices as {key, label} entries, the default device first
+    Q_PROPERTY(QVariantList outputDevices READ get_output_devices NOTIFY output_devices_changed)
+    // Gain added to the virtual surround output in dB
+    Q_PROPERTY(int volumeBoost READ get_volume_boost WRITE set_volume_boost NOTIFY volume_boost_changed)
 
     // The selected startup setting
     Q_PROPERTY(QString startupUi READ get_startup_ui WRITE set_startup_ui NOTIFY startup_ui_changed)
@@ -73,6 +81,17 @@ class FrontendManager : public QObject {
     // Open folder in default file explorer
     Q_INVOKABLE void open_hrir_wav_folder();
 
+    QString get_output_device() const;
+    void set_output_device(const QString &value);
+    Q_SIGNAL void output_device_changed();
+
+    QVariantList get_output_devices() const;
+    Q_SIGNAL void output_devices_changed();
+
+    int get_volume_boost() const;
+    void set_volume_boost(int value);
+    Q_SIGNAL void volume_boost_changed();
+
     QString get_startup_ui() const;
     void set_startup_ui(const QString &value);
     Q_SIGNAL void startup_ui_changed();
@@ -93,6 +112,10 @@ class FrontendManager : public QObject {
     QStringList m_hrir_wav_file_paths;
     QStringList m_hrir_wav_file_descriptions;
     int m_hrir_wav_file_name_index = 0;
+    QString m_output_device;
+    QStringList m_output_device_names;
+    QStringList m_output_device_descriptions;
+    int m_volume_boost = 0;
     QString m_startup_ui;
     bool m_autostart_enabled = false;
     bool m_virtual_surround_auto_enabled = false;
@@ -101,7 +124,11 @@ class FrontendManager : public QObject {
     KConfig *m_config;
     KConfigGroup m_config_settings;
 
+    static constexpr int max_volume_boost = 12;
+
     QString hrir_wav_subpath = QStringLiteral("/hrir_wav");
+
+    void update_output_devices(const QStringList &names, const QStringList &descriptions);
 
     bool does_hrir_wav_file_exist(const QString &file_path);
 

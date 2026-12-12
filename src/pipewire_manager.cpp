@@ -1,6 +1,9 @@
 #include "pipewire_manager.h"
 #include <array>
+#include <algorithm>
+#include <cmath>
 #include <cstring>
+#include <format>
 #include <fstream>
 #include <span>
 
@@ -185,14 +188,10 @@ void PipeWireManager::registry_event_global(void *data,
     if (node_name && std::ranges::find(ignored_node_names, node_name) != ignored_node_names.end())
         return;
 
-    // Track output sinks to resolve stream targets to a device
+    // Other sinks are tracked by the device registry
     if (strcmp(node_media_class, "Audio/Sink") == 0 || strcmp(node_media_class, "Audio/Duplex") == 0) {
-        if (node_name && strcmp(node_name, manager->capture_node_name) == 0) {
+        if (node_name && strcmp(node_name, manager->capture_node_name) == 0)
             manager->bridge_node_id = id;
-        } else if (node_name) {
-            const char *serial = spa_dict_lookup(props, PW_KEY_OBJECT_SERIAL);
-            manager->sinks[id] = SinkInfo{node_name, serial ? serial : ""};
-        }
         return;
     }
 
@@ -227,7 +226,6 @@ void PipeWireManager::registry_event_global(void *data,
 void PipeWireManager::registry_event_global_remove(void *data, uint32_t id) {
     PipeWireManager *manager = static_cast<PipeWireManager *>(data);
 
-    manager->sinks.remove(id);
     manager->metadata_targets.remove(id);
     manager->routed_node_ids.remove(id);
     manager->decided_streams.remove(id);
@@ -242,6 +240,59 @@ void PipeWireManager::registry_event_global_remove(void *data, uint32_t id) {
         manager->destroy_binding(binding.value());
         manager->node_bindings.erase(binding);
     }
+}
+
+void PipeWireManager::device_registry_event_global(void *data,
+                                                   uint32_t id,
+                                                   [[maybe_unused]] uint32_t permissions,
+                                                   const char *type,
+                                                   [[maybe_unused]] uint32_t version,
+                                                   const struct spa_dict *props) {
+    PipeWireManager *manager = static_cast<PipeWireManager *>(data);
+
+    if (strcmp(type, PW_TYPE_INTERFACE_Node) != 0 || !props)
+        return;
+
+    const char *node_name = spa_dict_lookup(props, PW_KEY_NODE_NAME);
+    const char *node_media_class = spa_dict_lookup(props, PW_KEY_MEDIA_CLASS);
+    if (!node_name || !node_media_class)
+        return;
+    if (strcmp(node_media_class, "Audio/Sink") != 0 && strcmp(node_media_class, "Audio/Duplex") != 0)
+        return;
+    // The bridge sink must never be an output, that would create a loop
+    if (strcmp(node_name, manager->capture_node_name) == 0)
+        return;
+
+    const char *serial = spa_dict_lookup(props, PW_KEY_OBJECT_SERIAL);
+    const char *description = spa_dict_lookup(props, PW_KEY_NODE_DESCRIPTION);
+    manager->sinks[id] = SinkInfo{node_name, serial ? serial : "", description ? description : node_name};
+    manager->notify_output_devices();
+}
+
+void PipeWireManager::device_registry_event_global_remove(void *data, uint32_t id) {
+    PipeWireManager *manager = static_cast<PipeWireManager *>(data);
+    if (manager->sinks.remove(id))
+        manager->notify_output_devices();
+}
+
+void PipeWireManager::notify_output_devices() {
+    QList<SinkInfo> list = sinks.values();
+    std::ranges::sort(list, {}, &SinkInfo::description);
+
+    QStringList names, descriptions;
+    for (const SinkInfo &sink : std::as_const(list)) {
+        names.append(QString::fromStdString(sink.node_name));
+        descriptions.append(QString::fromStdString(sink.description));
+    }
+    Q_EMIT output_devices_changed(names, descriptions);
+}
+
+void PipeWireManager::request_output_devices() {
+    if (!thread_loop)
+        return;
+    pw_thread_loop_lock(thread_loop);
+    notify_output_devices();
+    pw_thread_loop_unlock(thread_loop);
 }
 
 void PipeWireManager::destroy_binding(NodeBinding *binding) {
@@ -328,8 +379,10 @@ string quote_json(const string &value) {
 //
 // Builds the filter graph: each input is convolved once per ear, then mixed to stereo.
 //
-string build_filter_graph(const string &hrir_wav_path, std::span<const std::string_view> positions, const std::array<Speaker, 8> &layout) {
+string build_filter_graph(const string &hrir_wav_path, std::span<const std::string_view> positions, const std::array<Speaker, 8> &layout, int volume_boost) {
     const string filename = quote_json(hrir_wav_path);
+    // std::format is locale independent, a decimal comma would break the config
+    const string gain = std::format("{}", std::pow(10.0, volume_boost / 20.0));
     string nodes, links, inputs;
     int mixer_input = 1;
 
@@ -339,8 +392,8 @@ string build_filter_graph(const string &hrir_wav_path, std::span<const std::stri
         const string mixer_port = std::to_string(mixer_input++);
 
         nodes += "{ type = builtin label = copy name = copy" + name + " }\n";
-        nodes += "{ type = builtin label = convolver name = conv" + name + "_L config = { filename = " + filename + " channel = " + std::to_string(speaker.left) + " } }\n";
-        nodes += "{ type = builtin label = convolver name = conv" + name + "_R config = { filename = " + filename + " channel = " + std::to_string(speaker.right) + " } }\n";
+        nodes += "{ type = builtin label = convolver name = conv" + name + "_L config = { filename = " + filename + " channel = " + std::to_string(speaker.left) + " gain = " + gain + " } }\n";
+        nodes += "{ type = builtin label = convolver name = conv" + name + "_R config = { filename = " + filename + " channel = " + std::to_string(speaker.right) + " gain = " + gain + " } }\n";
 
         links += "{ output = \"copy" + name + ":Out\" input = \"conv" + name + "_L:In\" }\n";
         links += "{ output = \"copy" + name + ":Out\" input = \"conv" + name + "_R:In\" }\n";
@@ -358,7 +411,7 @@ string build_filter_graph(const string &hrir_wav_path, std::span<const std::stri
 
 } // namespace
 
-bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path, const string &channels) {
+bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path, const string &channels, const string &output_device, int volume_boost) {
     if (!core) {
         qWarning("create_virtual_surround_module: Not connected to PipeWire");
         Q_EMIT error_occured(QStringLiteral("Failed connecting to PipeWire audio service."));
@@ -399,7 +452,8 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
         remove_virtual_surround_module();
     }
 
-    qInfo("create_virtual_surround_module: Creating module with %s channels and %u-channel WAV file '%s'", channels.c_str(), wav_channels, hrir_wav_path.c_str());
+    qInfo("create_virtual_surround_module: Creating module with %s channels, %d dB boost, output '%s' and %u-channel WAV file '%s'",
+          channels.c_str(), volume_boost, output_device.empty() ? "default" : output_device.c_str(), wav_channels, hrir_wav_path.c_str());
 
     string sink_positions;
     for (const std::string_view position : positions)
@@ -408,11 +462,12 @@ bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path
     string args = "{\n";
     args += "node.description = \"Virtual Surround Manager\"\n";
     args += "media.name = \"Virtual Surround Manager\"\n";
-    args += "filter.graph = " + build_filter_graph(hrir_wav_path, positions, *layout) + "\n";
+    args += "filter.graph = " + build_filter_graph(hrir_wav_path, positions, *layout, volume_boost) + "\n";
     // Capture node records the bridge sink's monitor, never anything else
     args += "capture.props = { node.name = " + string(effect_capture_node_name) + " stream.capture.sink = true target.object = " + string(capture_node_name) + " node.dont-fallback = true node.passive = true audio.channels = " + std::to_string(positions.size()) + " audio.position = [ " + sink_positions + "] }\n";
-    // Playback node sends the stereo result to the default device
-    args += "playback.props = { node.name = " + string(playback_node_name) + " node.passive = true audio.channels = 2 audio.position = [ FL FR ] }\n";
+    // Playback node sends the stereo result to the selected device, WirePlumber falls back to the default one if it is missing
+    const string target = output_device.empty() ? "" : " target.object = " + quote_json(output_device);
+    args += "playback.props = { node.name = " + string(playback_node_name) + target + " node.passive = true audio.channels = 2 audio.position = [ FL FR ] }\n";
     args += "}";
 
     pw_thread_loop_lock(thread_loop);
@@ -561,7 +616,6 @@ void PipeWireManager::disable_routing() {
     }
 
     spa_hook_remove(&registry_listener);
-    sinks.clear();
     link_input_nodes.clear();
     bridge_node_id = SPA_ID_INVALID;
 
@@ -616,6 +670,10 @@ PipeWireManager::PipeWireManager() {
         return;
     }
 
+    device_registry = pw_core_get_registry(core, PW_VERSION_REGISTRY, 0);
+    spa_zero(device_registry_listener);
+    pw_registry_add_listener(device_registry, &device_registry_listener, &device_registry_events, this);
+
     if (pw_thread_loop_start(thread_loop) < 0) {
         pw_thread_loop_unlock(thread_loop);
         qWarning("Failed to start the thread loop");
@@ -633,6 +691,7 @@ void PipeWireManager::release() {
         pw_core_disconnect(core);
         core = nullptr;
         registry = nullptr;
+        device_registry = nullptr;
         metadata = nullptr;
     }
     if (context) {

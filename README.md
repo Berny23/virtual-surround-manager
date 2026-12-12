@@ -17,6 +17,7 @@
 - Enable or disable seamlessly, without changing your default device
 - Use your own **HRIR files** as virtualization presets, same as **HeSuVi** on Windows
 - Run it in the background with a **system tray icon** (see app settings)
+- Choose the **output device** and add a **volume boost** in the settings
 - Compatible with **EasyEffects** (and most similar apps)
 - Uses only the **PipeWire C API**, no config files or service restarts needed
 - Modern **Kirigami** user interface

@@ -6,6 +6,7 @@
 #include <QDebug>
 #include <QMap>
 #include <QObject>
+#include <QStringList>
 #include <pipewire/context.h>
 #include <pipewire/core.h>
 #include <pipewire/extensions/metadata.h>
@@ -37,8 +38,9 @@ class PipeWireManager : public QObject {
     //
     // Creates the bridge sink and the effect graph, or replaces only the effect graph if the bridge exists.
     // Changing channels recreates both. Call this before enable_routing().
+    // An empty output device follows the default sink. Volume boost is in dB.
     //
-    bool create_virtual_surround_module(const string &hrir_wav_path, const string &channels);
+    bool create_virtual_surround_module(const string &hrir_wav_path, const string &channels, const string &output_device, int volume_boost);
 
     //
     // Removes the effect graph and the bridge sink.
@@ -62,7 +64,14 @@ class PipeWireManager : public QObject {
         return core != nullptr;
     }
 
+    //
+    // Emits output_devices_changed with the current sinks, e.g. after connecting to the signal.
+    //
+    void request_output_devices();
+
     Q_SIGNAL void error_occured(const QString &message);
+    // Node names and descriptions of all sinks except the bridge sink, emitted from the PipeWire thread
+    Q_SIGNAL void output_devices_changed(const QStringList &names, const QStringList &descriptions);
 
   private:
     struct pw_thread_loop *thread_loop = nullptr;
@@ -71,6 +80,9 @@ class PipeWireManager : public QObject {
     struct pw_registry *registry = nullptr;
     struct pw_metadata *metadata = nullptr;
     struct spa_hook registry_listener;
+    // Always active, tracks sinks for the output device list
+    struct pw_registry *device_registry = nullptr;
+    struct spa_hook device_registry_listener;
     struct spa_hook metadata_listener;
     struct spa_hook core_listener;
 
@@ -102,6 +114,7 @@ class PipeWireManager : public QObject {
     struct SinkInfo {
         string node_name;
         string serial;
+        string description;
     };
     QMap<uint32_t, SinkInfo> sinks;
 
@@ -127,6 +140,11 @@ class PipeWireManager : public QObject {
     // Returns true if any stream is still linked to the bridge sink.
     //
     bool bridge_has_input_links() const;
+
+    //
+    // Emits output_devices_changed, call only on the PipeWire thread or with the loop locked.
+    //
+    void notify_output_devices();
 
     //
     // Removes a node binding's listener and destroys its proxy.
@@ -180,6 +198,24 @@ class PipeWireManager : public QObject {
         .version = PW_VERSION_REGISTRY_EVENTS,
         .global = registry_event_global,
         .global_remove = registry_event_global_remove,
+    };
+
+    //
+    // Tracks sinks for the output device list and for resolving stream targets.
+    //
+    static void device_registry_event_global(void *data,
+                                             uint32_t id,
+                                             [[maybe_unused]] uint32_t permissions,
+                                             const char *type,
+                                             [[maybe_unused]] uint32_t version,
+                                             const struct spa_dict *props);
+
+    static void device_registry_event_global_remove(void *data, uint32_t id);
+
+    const struct pw_registry_events device_registry_events = {
+        .version = PW_VERSION_REGISTRY_EVENTS,
+        .global = device_registry_event_global,
+        .global_remove = device_registry_event_global_remove,
     };
 
     //

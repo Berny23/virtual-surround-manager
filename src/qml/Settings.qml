@@ -71,5 +71,31 @@ FormCard.FormCardPage {
             // Only on user selection, so loading the page doesn't rebuild the audio graph
             onActivated: frontendManager.channels = currentValue
         }
+
+        FormCard.FormComboBoxDelegate {
+            id: outputDevice
+            text: i18nc("@label:combobox", "Output device")
+            description: i18nc("@info:description", "Where the virtual surround sound is played. Applied instantly.")
+            displayMode: FormCard.FormComboBoxDelegate.ComboBox
+            editable: false
+            textRole: "label"
+            valueRole: "key"
+            model: frontendManager.outputDevices
+            Component.onCompleted: currentIndex = indexOfValue(frontendManager.outputDevice)
+            // Devices can appear or vanish at any time, so restore the selection after the list changed
+            onModelChanged: Qt.callLater(() => outputDevice.currentIndex = outputDevice.indexOfValue(frontendManager.outputDevice))
+            onActivated: frontendManager.outputDevice = currentValue
+        }
+
+        FormCard.FormSpinBoxDelegate {
+            label: i18nc("@label:spinbox", "Volume boost")
+            description: i18nc("@info:description", "Raises the volume of the virtual surround sound. High values can cause distortion.")
+            from: 0
+            to: 12
+            value: frontendManager.volumeBoost
+            textFromValue: (value, locale) => i18nc("@item:valuesuffix volume in decibels", "+%1 dB", value)
+            valueFromText: (text, locale) => parseInt(text.replace(/[^0-9]/g, "")) || 0
+            onValueModified: frontendManager.volumeBoost = value
+        }
     }
 }

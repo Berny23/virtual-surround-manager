@@ -40,6 +40,12 @@ FrontendManager::FrontendManager(PipeWireManager *pipewire_manager, KConfig *con
         m_config->sync();
     }
 
+    m_output_device = m_config_settings.readEntry("output_device", QString());
+    m_volume_boost = std::clamp(m_config_settings.readEntry("volume_boost", 0), 0, max_volume_boost);
+
+    connect(m_pipewire_manager, &PipeWireManager::output_devices_changed, this, &FrontendManager::update_output_devices);
+    m_pipewire_manager->request_output_devices();
+
     m_startup_ui = m_config_settings.readEntry("startup_ui", QString());
     // Fallback for malformed config value
     QStringList allowed_startup_ui_values = {QStringLiteral("showTray"), QStringLiteral("showTrayHideWindow"), QStringLiteral("hideTray")};
@@ -75,7 +81,7 @@ void FrontendManager::apply_virtual_surround() {
     if (m_virtual_surround_enabled) {
         // Streams stay on the bridge sink while the effect graph is replaced
         const QString path = m_hrir_wav_file_paths.value(m_hrir_wav_file_name_index);
-        if (does_hrir_wav_file_exist(path) && m_pipewire_manager->create_virtual_surround_module(path.toStdString(), m_channels.toStdString())) {
+        if (does_hrir_wav_file_exist(path) && m_pipewire_manager->create_virtual_surround_module(path.toStdString(), m_channels.toStdString(), m_output_device.toStdString(), m_volume_boost)) {
             m_pipewire_manager->enable_routing();
             return;
         }
@@ -268,6 +274,66 @@ void FrontendManager::open_hrir_wav_folder() {
         dir.mkpath(QStringLiteral("."));
 
     QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+}
+
+QString FrontendManager::get_output_device() const {
+    return m_output_device;
+}
+
+void FrontendManager::set_output_device(const QString &value) {
+    if (m_output_device == value)
+        return;
+    m_output_device = value;
+
+    apply_virtual_surround();
+
+    // Write to config file
+    m_config_settings.writeEntry("output_device", m_output_device);
+    m_config->sync();
+
+    Q_EMIT output_device_changed();
+    // The list keeps a disconnected selection, so it may change too
+    Q_EMIT output_devices_changed();
+}
+
+QVariantList FrontendManager::get_output_devices() const {
+    QVariantList list;
+    list.append(QVariantMap{{QStringLiteral("key"), QString()}, {QStringLiteral("label"), i18nc("@item:inlistbox", "Default device")}});
+    for (qsizetype i = 0; i < m_output_device_names.size(); ++i)
+        list.append(QVariantMap{{QStringLiteral("key"), m_output_device_names.at(i)}, {QStringLiteral("label"), m_output_device_descriptions.at(i)}});
+
+    // Keep the selection visible while its device is not connected
+    if (!m_output_device.isEmpty() && !m_output_device_names.contains(m_output_device))
+        list.append(QVariantMap{{QStringLiteral("key"), m_output_device},
+                                {QStringLiteral("label"), i18nc("@item:inlistbox %1 is a device name", "%1 (disconnected)", m_output_device)}});
+    return list;
+}
+
+void FrontendManager::update_output_devices(const QStringList &names, const QStringList &descriptions) {
+    if (m_output_device_names == names && m_output_device_descriptions == descriptions)
+        return;
+    m_output_device_names = names;
+    m_output_device_descriptions = descriptions;
+    Q_EMIT output_devices_changed();
+}
+
+int FrontendManager::get_volume_boost() const {
+    return m_volume_boost;
+}
+
+void FrontendManager::set_volume_boost(int value) {
+    value = std::clamp(value, 0, max_volume_boost);
+    if (m_volume_boost == value)
+        return;
+    m_volume_boost = value;
+
+    apply_virtual_surround();
+
+    // Write to config file
+    m_config_settings.writeEntry("volume_boost", m_volume_boost);
+    m_config->sync();
+
+    Q_EMIT volume_boost_changed();
 }
 
 QString FrontendManager::get_startup_ui() const {

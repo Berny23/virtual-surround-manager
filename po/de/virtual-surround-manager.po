@@ -81,6 +81,34 @@ msgctxt "@info:description"
 msgid "Useful for games that only support 5.1 surround sound. Applied instantly."
 msgstr "Sinnvoll für Spiele, die nur 5.1-Raumklang unterstützen. Wird sofort angewendet."
 
+msgctxt "@label:combobox"
+msgid "Output device"
+msgstr "Ausgabegerät"
+
+msgctxt "@info:description"
+msgid "Where the virtual surround sound is played. Applied instantly."
+msgstr "Wo der virtuelle Raumklang abgespielt wird. Wird sofort angewendet."
+
+msgctxt "@item:inlistbox"
+msgid "Default device"
+msgstr "Standardgerät"
+
+msgctxt "@item:inlistbox %1 is a device name"
+msgid "%1 (disconnected)"
+msgstr "%1 (getrennt)"
+
+msgctxt "@label:spinbox"
+msgid "Volume boost"
+msgstr "Lautstärkeanhebung"
+
+msgctxt "@info:description"
+msgid "Raises the volume of the virtual surround sound. High values can cause distortion."
+msgstr "Erhöht die Lautstärke des virtuellen Raumklangs. Hohe Werte können zu Verzerrungen führen."
+
+msgctxt "@item:valuesuffix volume in decibels"
+msgid "+%1 dB"
+msgstr "+%1 dB"
+
 # === About page ===
 
 msgctxt "@title"
