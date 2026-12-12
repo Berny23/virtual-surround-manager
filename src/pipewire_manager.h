@@ -55,6 +55,13 @@ class PipeWireManager : public QObject {
     //
     void disable_routing();
 
+    //
+    // Returns false if the connection to PipeWire failed on startup.
+    //
+    bool is_connected() const {
+        return core != nullptr;
+    }
+
     Q_SIGNAL void error_occured(const QString &message);
 
   private:
@@ -110,6 +117,11 @@ class PipeWireManager : public QObject {
     // Parses the node name out of the default.audio.sink metadata value, e.g. {"name":"alsa_output..."}.
     //
     static string parse_default_sink_name(const char *value);
+
+    //
+    // Stops the loop and destroys all PipeWire objects that were created.
+    //
+    void release();
 
     //
     // Returns true if any stream is still linked to the bridge sink.

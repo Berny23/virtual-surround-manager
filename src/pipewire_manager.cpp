@@ -182,7 +182,7 @@ void PipeWireManager::registry_event_global(void *data,
         return;
 
     // Ignore system notification sounds, they are very short and can cause crackling or even a crash
-    if (std::ranges::find(ignored_node_names, node_name) != ignored_node_names.end())
+    if (node_name && std::ranges::find(ignored_node_names, node_name) != ignored_node_names.end())
         return;
 
     // Track output sinks to resolve stream targets to a device
@@ -313,9 +313,23 @@ uint16_t read_wav_channels(const string &path) {
 }
 
 //
+// Returns the value as a quoted SPA JSON string.
+//
+string quote_json(const string &value) {
+    string quoted = "\"";
+    for (const char c : value) {
+        if (c == '"' || c == '\\')
+            quoted += '\\';
+        quoted += c;
+    }
+    return quoted + "\"";
+}
+
+//
 // Builds the filter graph: each input is convolved once per ear, then mixed to stereo.
 //
 string build_filter_graph(const string &hrir_wav_path, std::span<const std::string_view> positions, const std::array<Speaker, 8> &layout) {
+    const string filename = quote_json(hrir_wav_path);
     string nodes, links, inputs;
     int mixer_input = 1;
 
@@ -325,8 +339,8 @@ string build_filter_graph(const string &hrir_wav_path, std::span<const std::stri
         const string mixer_port = std::to_string(mixer_input++);
 
         nodes += "{ type = builtin label = copy name = copy" + name + " }\n";
-        nodes += "{ type = builtin label = convolver name = conv" + name + "_L config = { filename = \"" + hrir_wav_path + "\" channel = " + std::to_string(speaker.left) + " } }\n";
-        nodes += "{ type = builtin label = convolver name = conv" + name + "_R config = { filename = \"" + hrir_wav_path + "\" channel = " + std::to_string(speaker.right) + " } }\n";
+        nodes += "{ type = builtin label = convolver name = conv" + name + "_L config = { filename = " + filename + " channel = " + std::to_string(speaker.left) + " } }\n";
+        nodes += "{ type = builtin label = convolver name = conv" + name + "_R config = { filename = " + filename + " channel = " + std::to_string(speaker.right) + " } }\n";
 
         links += "{ output = \"copy" + name + ":Out\" input = \"conv" + name + "_L:In\" }\n";
         links += "{ output = \"copy" + name + ":Out\" input = \"conv" + name + "_R:In\" }\n";
@@ -345,6 +359,11 @@ string build_filter_graph(const string &hrir_wav_path, std::span<const std::stri
 } // namespace
 
 bool PipeWireManager::create_virtual_surround_module(const string &hrir_wav_path, const string &channels) {
+    if (!core) {
+        qWarning("create_virtual_surround_module: Not connected to PipeWire");
+        Q_EMIT error_occured(QStringLiteral("Failed connecting to PipeWire audio service."));
+        return false;
+    }
     if (hrir_wav_path.empty()) {
         qWarning("create_virtual_surround_module: No HRIR file provided");
         return false;
@@ -472,7 +491,7 @@ void PipeWireManager::remove_virtual_surround_module() {
 
 void PipeWireManager::enable_routing() {
     // Do nothing if registry listener already exists
-    if (is_registry_listener_added)
+    if (is_registry_listener_added || !core)
         return;
 
     pw_thread_loop_lock(thread_loop);
@@ -563,7 +582,6 @@ PipeWireManager::PipeWireManager() {
     thread_loop = pw_thread_loop_new("main", nullptr);
     if (!thread_loop) {
         qWarning("Failed to create PipeWire thread loop");
-        Q_EMIT error_occured(QStringLiteral("Failed connecting to PipeWire audio service."));
         return;
     }
 
@@ -574,11 +592,11 @@ PipeWireManager::PipeWireManager() {
     // Required for Flatpak, otherwise it cannot write PipeWire metadata! Also nice to have for native packaging
     pw_properties_set(props, PW_KEY_MEDIA_CATEGORY, "Manager");
 
+    // Takes ownership of props
     context = pw_context_new(pw_thread_loop_get_loop(thread_loop), props, 0);
     if (!context) {
-        pw_thread_loop_unlock(thread_loop);
         qWarning("Failed to create PipeWire context");
-        Q_EMIT error_occured(QStringLiteral("Failed connecting to PipeWire audio service."));
+        release();
         return;
     }
 
@@ -589,36 +607,42 @@ PipeWireManager::PipeWireManager() {
     if (!core) {
         pw_thread_loop_unlock(thread_loop);
         qWarning("Failed to connect to PipeWire daemon");
-        Q_EMIT error_occured(QStringLiteral("Failed connecting to PipeWire audio service."));
-        return;
-    }
-
-    registry = pw_core_get_registry(core, PW_VERSION_REGISTRY, 0);
-    if (!registry) {
-        pw_thread_loop_unlock(thread_loop);
-        qWarning("Failed to get PipeWire registry");
-        Q_EMIT error_occured(QStringLiteral("Failed connecting to PipeWire audio service."));
+        release();
         return;
     }
 
     if (pw_thread_loop_start(thread_loop) < 0) {
         pw_thread_loop_unlock(thread_loop);
-        qWarning("Failed to start the thread loop.");
-        Q_EMIT error_occured(QStringLiteral("Failed connecting to PipeWire audio service."));
+        qWarning("Failed to start the thread loop");
+        release();
         return;
     }
 
     pw_thread_loop_unlock(thread_loop);
 }
 
+void PipeWireManager::release() {
+    if (thread_loop)
+        pw_thread_loop_stop(thread_loop);
+    if (core) {
+        pw_core_disconnect(core);
+        core = nullptr;
+        registry = nullptr;
+        metadata = nullptr;
+    }
+    if (context) {
+        pw_context_destroy(context);
+        context = nullptr;
+    }
+    if (thread_loop) {
+        pw_thread_loop_destroy(thread_loop);
+        thread_loop = nullptr;
+    }
+}
+
 PipeWireManager::~PipeWireManager() {
     disable_routing();
     remove_virtual_surround_module();
-
-    // Clean up PipeWire stuff
-    pw_thread_loop_stop(thread_loop);
-    pw_core_disconnect(core);
-    pw_context_destroy(context);
-    pw_thread_loop_destroy(thread_loop);
+    release();
     pw_deinit();
 }

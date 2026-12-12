@@ -6,6 +6,8 @@ FrontendManager::FrontendManager(PipeWireManager *pipewire_manager, KConfig *con
     m_config = config;
     m_config_settings = m_config->group(QStringLiteral("Settings"));
     connect(m_pipewire_manager, &PipeWireManager::error_occured, this, &FrontendManager::set_error_message);
+    if (!m_pipewire_manager->is_connected())
+        set_error_message(QStringLiteral("Failed connecting to PipeWire audio service."));
 
     // Initialize UI values
 
@@ -290,8 +292,22 @@ void FrontendManager::set_autostart_enabled(bool value) {
         // Replace "Exec=virtual-surround-manager" with full path to AppImage
         QFile file(destination);
         if (file.open(QIODevice::ReadWrite | QIODevice::Text)) {
+            // Quote the path as one argument, backslashes are doubled once more because Exec is also an escaped string
+            QString exec = QStringLiteral("\"");
+            for (const QChar c : qEnvironmentVariable("APPIMAGE")) {
+                if (c == u'\\')
+                    exec += QStringLiteral("\\\\\\\\");
+                else if (c == u'"' || c == u'`' || c == u'$')
+                    exec += QStringLiteral("\\\\") + c;
+                else if (c == u'%')
+                    exec += QStringLiteral("%%");
+                else
+                    exec += c;
+            }
+            exec += u'"';
+
             QString content = QTextStream(&file).readAll();
-            content.replace(QStringLiteral("Exec=virtual-surround-manager"), QStringLiteral("Exec=") + qEnvironmentVariable("APPIMAGE"));
+            content.replace(QStringLiteral("Exec=virtual-surround-manager"), QStringLiteral("Exec=") + exec);
             file.seek(0);
             file.resize(0);
             QTextStream(&file) << content;
