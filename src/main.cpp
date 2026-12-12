@@ -135,6 +135,9 @@ int main(int argc, char *argv[]) {
     QObject::connect(frontend_manager, &FrontendManager::virtual_surround_enabled_changed, tray_icon, &TrayIcon::update_toggle_action_state);
     QObject::connect(frontend_manager, &FrontendManager::hrir_wav_file_names_changed, tray_icon, &TrayIcon::update_profile_menu);
     QObject::connect(frontend_manager, &FrontendManager::hrir_wav_file_name_index_changed, tray_icon, &TrayIcon::update_profile_selection);
+    QObject::connect(frontend_manager, &FrontendManager::startup_ui_changed, tray_icon, [frontend_manager, tray_icon]() {
+        tray_icon->set_visibility(frontend_manager->get_startup_ui() != QStringLiteral("hideTray"));
+    });
 
     // Add main page and supply context
     QQmlApplicationEngine engine;

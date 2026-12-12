@@ -63,8 +63,8 @@ msgid "Application behavior"
 msgstr "应用行为"
 
 msgctxt "@info:description"
-msgid "How the application should start and run.<br>Restart the program to apply."
-msgstr "应用的启动与运行方式。<br>重启程序后生效。"
+msgid "How the application should start and run."
+msgstr "应用的启动与运行方式。"
 
 msgctxt "@option"
 msgid "Show system tray icon"

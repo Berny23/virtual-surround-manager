@@ -58,8 +58,8 @@ msgid "Application behavior"
 msgstr "Comportamento dell'applicazione"
 
 msgctxt "@info:description"
-msgid "How the application should start and run.<br>Restart the program to apply."
-msgstr "Come l'applicazione deve avviarsi ed essere eseguita.<br>Riavvia il programma per applicare le modifiche."
+msgid "How the application should start and run."
+msgstr "Come l'applicazione deve avviarsi ed essere eseguita."
 
 msgctxt "@option"
 msgid "Show system tray icon"
