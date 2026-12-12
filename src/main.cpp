@@ -66,8 +66,8 @@ int main(int argc, char *argv[]) {
     KLocalizedString::setApplicationDomain("virtual-surround-manager");
     QApplication::setOrganizationDomain(QStringLiteral("berny23.de"));
     QApplication::setApplicationName(QStringLiteral("virtual-surround-manager"));
-    QApplication::setDesktopFileName(QStringLiteral("de.berny23.virtual_surround_manager"));
-    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("de.berny23.virtual_surround_manager")));
+    QApplication::setDesktopFileName(QStringLiteral(APPLICATION_ID));
+    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral(APPLICATION_ID)));
 
     // Set theme
     QApplication::setStyle(QStringLiteral("breeze"));
@@ -83,8 +83,8 @@ int main(int argc, char *argv[]) {
                          KAboutLicense::MIT,
                          QStringLiteral("© 2026, Berny23"));
     aboutData.setOrganizationDomain("berny23.de");
-    aboutData.setDesktopFileName(QStringLiteral("de.berny23.virtual_surround_manager"));
-    aboutData.setProgramLogo(QStringLiteral("de.berny23.virtual_surround_manager"));
+    aboutData.setDesktopFileName(QStringLiteral(APPLICATION_ID));
+    aboutData.setProgramLogo(QStringLiteral(APPLICATION_ID));
     aboutData.setBugAddress("https://github.com/Berny23/virtual-surround-manager/issues");
     aboutData.addComponent(KAboutComponent(
         i18nc("@component", "Contains HRIR WAV files from HeSuVi. © 2021, Matt Gore. See: hesuvi_license.txt"),
@@ -124,7 +124,7 @@ int main(int argc, char *argv[]) {
     // Create TrayIcon and expose to QML
     auto tray_icon = new TrayIcon(&app);
     tray_icon->set_frontend_manager(frontend_manager);
-    tray_icon->setup(QStringLiteral("de.berny23.virtual_surround_manager"));
+    tray_icon->setup(QStringLiteral(APPLICATION_ID));
     // Update state in case the user set up auto-enabling virtual surround sound on startup
     tray_icon->update_toggle_action_state();
 

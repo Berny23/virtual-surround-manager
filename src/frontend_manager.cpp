@@ -474,19 +474,19 @@ void FrontendManager::set_autostart_enabled(bool value) {
 
 #if !defined(IS_FLATPAK)
     // Get destination path for desktop file (only used for native installation and AppImage)
-    const QString destination = QStandardPaths::standardLocations(QStandardPaths::ConfigLocation).value(0) + QStringLiteral("/autostart/de.berny23.virtual_surround_manager.desktop");
+    const QString destination = QStandardPaths::standardLocations(QStandardPaths::ConfigLocation).value(0) + QStringLiteral("/autostart/" APPLICATION_ID ".desktop");
 #endif
 
     if (m_autostart_enabled) {
         // Get source path for desktop file (only used for native installation and AppImage)
         // Source can either be /usr/share/applications or ~/.local/share/applications, when installed natively
-        QString source = QStringLiteral("/usr/share/applications/de.berny23.virtual_surround_manager.desktop");
+        QString source = QStringLiteral("/usr/share/applications/" APPLICATION_ID ".desktop");
         if (!QFile::exists(source))
-            source = QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation).value(0) + QStringLiteral("/de.berny23.virtual_surround_manager.desktop");
+            source = QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation).value(0) + QStringLiteral("/" APPLICATION_ID ".desktop");
 
 #ifdef IS_APPIMAGE
         // Copy desktop file from extraced AppImage folder that is automatically created under /tmp and randomly named. The APPDIR variable contains the path.
-        source = qEnvironmentVariable("APPDIR") + QStringLiteral("/de.berny23.virtual_surround_manager.desktop");
+        source = qEnvironmentVariable("APPDIR") + QStringLiteral("/" APPLICATION_ID ".desktop");
 #endif
 
 #if !defined(IS_FLATPAK)

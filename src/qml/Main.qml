@@ -139,6 +139,9 @@ Kirigami.ApplicationWindow {
                         required property int index
 
                         width: profileList.width
+                        topPadding: Kirigami.Units.mediumSpacing
+                        // No icon, so drop the space reserved for it
+                        icon.width: 0
                         // The style extends the highlight left by (leftPadding - leftInset), so this aligns it with the list's edge.
                         // Set once, because a binding causes a loop through the indicator's size.
                         Component.onCompleted: leftInset = leftPadding / 2

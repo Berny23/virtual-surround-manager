@@ -29,7 +29,7 @@ For other distributions, just look up how the packages are called in your distro
 1. Clone repository: `git clone https://github.com/Berny23/virtual-surround-manager.git`
 2. Change directory: `cd virtual-surround-manager`
 3. Build the flatpak: `flatpak-builder --force-clean --user --install-deps-from=flathub --repo=repo --install flatpak_build ./dist/flatpak/de.berny23.virtual_surround_manager.Devel.json`
-4. Run the program: `flatpak run de.berny23.virtual_surround_manager`
+4. Run the program: `flatpak run de.berny23.virtual_surround_manager.Devel`
 
 ## AppImage
 

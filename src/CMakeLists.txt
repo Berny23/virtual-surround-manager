@@ -30,7 +30,7 @@ target_link_libraries(virtual-surround-manager
     KF6::ConfigCore
 )
 
-target_compile_definitions(virtual-surround-manager PRIVATE APP_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(virtual-surround-manager PRIVATE APP_VERSION="${PROJECT_VERSION}" APPLICATION_ID="${APPLICATION_ID}")
 
 # PipeWire libraries (imported target marks its headers as system headers, hiding their warnings)
 target_link_libraries(virtual-surround-manager PRIVATE PkgConfig::PIPEWIRE)
@@ -63,7 +63,8 @@ install(
 
 # Install icon
 install(
-    FILES assets/icons/${APPLICATION_ID}.svg
+    FILES assets/icons/${BASE_APPLICATION_ID}.svg
+    RENAME ${APPLICATION_ID}.svg
     DESTINATION ${KDE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
 )
 

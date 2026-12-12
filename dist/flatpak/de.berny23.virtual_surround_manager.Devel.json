@@ -1,5 +1,5 @@
 {
-    "id": "de.berny23.virtual_surround_manager",
+    "id": "de.berny23.virtual_surround_manager.Devel",
     "runtime": "org.kde.Platform",
     "runtime-version": "6.11",
     "sdk": "org.kde.Sdk",
@@ -30,6 +30,7 @@
             "buildsystem": "cmake-ninja",
             "config-opts": [
                 "-DIS_FLATPAK=1",
+                "-DAPPLICATION_ID=de.berny23.virtual_surround_manager.Devel",
                 "-DCMAKE_BUILD_TYPE=Debug"
             ],
             "sources": [

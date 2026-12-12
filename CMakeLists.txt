@@ -2,7 +2,9 @@ cmake_minimum_required(VERSION 3.28)
 
 project(virtual-surround-manager VERSION 1.3.1 LANGUAGES CXX)
 
-set(APPLICATION_ID "de.berny23.virtual_surround_manager")
+# Base name of the files in dist/ and the icon; APPLICATION_ID can differ (e.g. for the Devel Flatpak)
+set(BASE_APPLICATION_ID "de.berny23.virtual_surround_manager")
+set(APPLICATION_ID "${BASE_APPLICATION_ID}" CACHE STRING "App ID for desktop file, icon and metainfo")
 set(APPLICATION_NAME "Virtual Surround")
 
 set(CMAKE_CXX_STANDARD 20)
@@ -65,13 +67,13 @@ ki18n_install(po)
 add_subdirectory(src)
 
 # Prepare and install shortcut to default system application path (e.g. /usr/share/applications/)
-configure_file(dist/${APPLICATION_ID}.desktop.in
+configure_file(dist/${BASE_APPLICATION_ID}.desktop.in
     ${CMAKE_CURRENT_BINARY_DIR}/${APPLICATION_ID}.desktop @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${APPLICATION_ID}.desktop
     DESTINATION ${KDE_INSTALL_APPDIR})
 
 # Prepare and install MetaInfo file for app stores
-configure_file(dist/${APPLICATION_ID}.metainfo.xml.in
+configure_file(dist/${BASE_APPLICATION_ID}.metainfo.xml.in
     ${CMAKE_CURRENT_BINARY_DIR}/${APPLICATION_ID}.metainfo.xml)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${APPLICATION_ID}.metainfo.xml
     DESTINATION ${KDE_INSTALL_METAINFODIR}
