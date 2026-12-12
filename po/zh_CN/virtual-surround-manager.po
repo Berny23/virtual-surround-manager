@@ -40,6 +40,10 @@ msgctxt "@action"
 msgid "Reload"
 msgstr "重新加载"
 
+msgctxt "@label profile name"
+msgid "OpenAL Soft default"
+msgstr "OpenAL Soft 默认"
+
 # === Settings page ===
 
 msgctxt "@title:window"

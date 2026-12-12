@@ -1,5 +1,23 @@
 #include "frontend_manager.h"
+#include <KLocalizedString>
 #include <qhashfunctions.h>
+
+// Readable name of a bundled HeSuVi file, empty for unknown files
+static QString bundled_hrir_wav_file_description(const QString &file_name) {
+    if (file_name == QStringLiteral("atmos.wav"))
+        return QStringLiteral("Dolby Atmos for Headphones");
+    if (file_name == QStringLiteral("dtshx.wav"))
+        return QStringLiteral("DTS Headphone:X");
+    if (file_name == QStringLiteral("oal_dflt.wav"))
+        return i18nc("@label profile name", "OpenAL Soft default");
+    if (file_name == QStringLiteral("sbx33.wav"))
+        return QStringLiteral("Creative SBX 33%");
+    if (file_name == QStringLiteral("sbx100.wav"))
+        return QStringLiteral("Creative SBX 100%");
+    if (file_name == QStringLiteral("sonic.wav"))
+        return QStringLiteral("Windows Sonic");
+    return QString();
+}
 
 FrontendManager::FrontendManager(PipeWireManager *pipewire_manager, KConfig *config, QObject *parent) : QObject(parent) {
     m_pipewire_manager = pipewire_manager;
@@ -118,6 +136,10 @@ QStringList FrontendManager::get_hrir_wav_file_names() const {
     return m_hrir_wav_file_names;
 }
 
+QStringList FrontendManager::get_hrir_wav_file_descriptions() const {
+    return m_hrir_wav_file_descriptions;
+}
+
 int FrontendManager::get_hrir_wav_file_name_index() const {
     return m_hrir_wav_file_name_index;
 }
@@ -190,6 +212,7 @@ void FrontendManager::load_hrir_wav_files() {
 
     QStringList names;
     QStringList paths;
+    QStringList descriptions;
 
     for (const QString &path : data_dirs) {
         QDir dir(path + hrir_wav_subpath);
@@ -207,8 +230,23 @@ void FrontendManager::load_hrir_wav_files() {
         }
     }
 
+    // A text file with the same base name overrides the description, user directory first
+    for (const QString &name : std::as_const(names)) {
+        const QString txt_name = QFileInfo(name).completeBaseName() + QStringLiteral(".txt");
+        QString description = bundled_hrir_wav_file_description(name);
+        for (const QString &path : data_dirs) {
+            QFile txt_file(path + hrir_wav_subpath + QStringLiteral("/") + txt_name);
+            if (txt_file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                description = QString::fromUtf8(txt_file.readLine()).trimmed();
+                break;
+            }
+        }
+        descriptions.append(description);
+    }
+
     m_hrir_wav_file_names = names;
     m_hrir_wav_file_paths = paths;
+    m_hrir_wav_file_descriptions = descriptions;
 
     // Keep the previous selection if it still exists, otherwise select the first file
     m_hrir_wav_file_name_index = std::max(0, static_cast<int>(m_hrir_wav_file_paths.indexOf(old_path)));

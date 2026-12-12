@@ -135,6 +135,7 @@ void TrayIcon::update_profile_menu() {
     m_profile_action_group->setExclusive(true);
 
     const auto profiles = m_frontend_manager->get_hrir_wav_file_names();
+    const auto descriptions = m_frontend_manager->get_hrir_wav_file_descriptions();
     const int current_index = m_frontend_manager->get_hrir_wav_file_name_index();
 
     if (profiles.isEmpty()) {
@@ -144,7 +145,8 @@ void TrayIcon::update_profile_menu() {
     }
 
     for (int i = 0; i < profiles.size(); ++i) {
-        auto *action = m_profile_menu->addAction(profiles[i]);
+        const QString description = descriptions.value(i);
+        auto *action = m_profile_menu->addAction(description.isEmpty() ? profiles[i] : profiles[i] + QStringLiteral(" (") + description + QStringLiteral(")"));
         action->setCheckable(true);
         action->setData(i);
         action->setChecked(i == current_index);

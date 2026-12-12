@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.kirigami.delegates as KD
 
 import de.berny23.virtual_surround_manager
 
@@ -112,7 +113,7 @@ Kirigami.ApplicationWindow {
                     // Keeps scrolled rows inside the card
                     clip: true
                     model: frontendManager.hrirWavFileNames
-                    delegate: Controls.RadioDelegate {
+                    delegate: KD.RadioSubtitleDelegate {
                         id: profileDelegate
                         required property string modelData
                         required property int index
@@ -122,6 +123,7 @@ Kirigami.ApplicationWindow {
                         // Set once, because a binding causes a loop through the indicator's size.
                         Component.onCompleted: leftInset = leftPadding / 2
                         text: modelData
+                        subtitle: frontendManager.hrirWavFileDescriptions[index] ?? ""
                         // Selection is handled by the binding, not by sibling radio buttons
                         autoExclusive: false
                         checked: index == frontendManager.hrirWavFileNameIndex

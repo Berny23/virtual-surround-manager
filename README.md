@@ -57,6 +57,10 @@ These packages are maintained and provided by community members.
 
 Just open the settings of your favorite game or media player and select real 7.1 or 5.1 audio output. Do not use any additional in-game virtualization setting (like a "headphone" or "3D audio" profile).
 
+### Adding profiles
+
+Click "Open folder" and place HRIR WAV files there. To show a description below a profile, add a text file with the same name next to it (e.g. `my_profile.txt` for `my_profile.wav`).
+
 ### Usage with EasyEffects and similar apps
 
 In EasyEffects:

@@ -32,6 +32,8 @@ class FrontendManager : public QObject {
     Q_PROPERTY(QString errorMessage READ get_error_message WRITE set_error_message NOTIFY error_message_changed)
     // The list of HRIR WAV file names found in the directory
     Q_PROPERTY(QStringList hrirWavFileNames READ get_hrir_wav_file_names NOTIFY hrir_wav_file_names_changed)
+    // Readable names of the bundled HRIR WAV files, same order as hrirWavFileNames, empty for unknown files
+    Q_PROPERTY(QStringList hrirWavFileDescriptions READ get_hrir_wav_file_descriptions NOTIFY hrir_wav_file_names_changed)
     // The user-selected index of the HRIR WAV file list
     Q_PROPERTY(int hrirWavFileNameIndex READ get_hrir_wav_file_name_index WRITE set_hrir_wav_file_name_index NOTIFY hrir_wav_file_name_index_changed)
 
@@ -58,6 +60,7 @@ class FrontendManager : public QObject {
     Q_SIGNAL void error_message_changed();
 
     QStringList get_hrir_wav_file_names() const;
+    QStringList get_hrir_wav_file_descriptions() const;
     Q_SIGNAL void hrir_wav_file_names_changed();
 
     int get_hrir_wav_file_name_index() const;
@@ -88,6 +91,7 @@ class FrontendManager : public QObject {
     QString m_error_message;
     QStringList m_hrir_wav_file_names;
     QStringList m_hrir_wav_file_paths;
+    QStringList m_hrir_wav_file_descriptions;
     int m_hrir_wav_file_name_index = 0;
     QString m_startup_ui;
     bool m_autostart_enabled = false;
