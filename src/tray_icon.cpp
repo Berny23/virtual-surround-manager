@@ -133,11 +133,34 @@ void TrayIcon::update_profile_menu() {
         return;
     }
 
-    // Clear existing profile actions
+    const auto profiles = m_frontend_manager->get_hrir_wav_file_names();
+    const auto descriptions = m_frontend_manager->get_hrir_wav_file_descriptions();
+    const int current_index = m_frontend_manager->get_hrir_wav_file_name_index();
+
+    // Reuse the existing profile actions instead of deleting and
+    // recreating all of them on every reload: replacing all actions
+    // while the menu is hidden prevents the tray menu (StatusNotifierItem
+    // DBusMenu on Plasma) from picking up the new profile list, so added
+    // profiles only appeared after a restart (issue #26). Profile actions
+    // always carry their index as data; anything else (e.g. the
+    // "No profiles available" placeholder) is dropped here.
+    QList<QAction *> profile_actions;
     for (auto *action : m_profile_menu->actions()) {
-        m_profile_menu->removeAction(action);
-        QObject::disconnect(action);
-        delete action;
+        if (action->isSeparator())
+            continue;
+        if (action->data().isValid()) {
+            profile_actions.append(action);
+        } else {
+            m_profile_menu->removeAction(action);
+            delete action;
+        }
+    }
+
+    // Remove surplus actions from the end
+    while (profile_actions.size() > profiles.size()) {
+        auto *extra = profile_actions.takeLast();
+        m_profile_menu->removeAction(extra);
+        delete extra;
     }
 
     // Use action group to enable only one selection and prevent removing the checkmark
@@ -145,24 +168,33 @@ void TrayIcon::update_profile_menu() {
     m_profile_action_group = new QActionGroup(this);
     m_profile_action_group->setExclusive(true);
 
-    const auto profiles = m_frontend_manager->get_hrir_wav_file_names();
-    const auto descriptions = m_frontend_manager->get_hrir_wav_file_descriptions();
-    const int current_index = m_frontend_manager->get_hrir_wav_file_name_index();
-
     if (profiles.isEmpty()) {
         auto *no_profiles_action = m_profile_menu->addAction(i18nc("@label", "No profiles available"));
         no_profiles_action->setEnabled(false);
-        return;
     }
 
     for (int i = 0; i < profiles.size(); ++i) {
         const QString description = descriptions.value(i);
-        auto *action = m_profile_menu->addAction(description.isEmpty() ? profiles[i] : profiles[i] + QStringLiteral(" (") + description + QStringLiteral(")"));
+        QAction *action;
+        if (i < profile_actions.size()) {
+            action = profile_actions[i];
+        } else {
+            action = m_profile_menu->addAction(QString());
+            QObject::connect(action, &QAction::triggered, this, &TrayIcon::on_profile_selected);
+        }
+        action->setText(description.isEmpty() ? profiles[i] : profiles[i] + QStringLiteral(" (") + description + QStringLiteral(")"));
         action->setCheckable(true);
         action->setData(i);
         action->setChecked(i == current_index);
+        action->setEnabled(true);
         m_profile_action_group->addAction(action);
-        QObject::connect(action, &QAction::triggered, this, &TrayIcon::on_profile_selected);
+    }
+
+    // Re-register the menu so that the tray host (DBusMenu) re-reads its
+    // layout instead of keeping the previously advertised profile list.
+    if (m_tray_icon) {
+        m_tray_icon->setContextMenu(nullptr);
+        m_tray_icon->setContextMenu(m_menu);
     }
 }
 
